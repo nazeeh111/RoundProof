@@ -1,0 +1,59 @@
+name: Stage release assets
+on:
+  workflow_dispatch:
+    inputs:
+      draft_id:
+        description: 'Numeric ID of the existing GitHub draft release'
+        required: true
+        type: string
+      tag:
+        description: 'Release tag in vX.Y.Z form'
+        required: true
+        type: string
+      revision:
+        description: 'Full main commit SHA targeted by the draft'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  assets:
+    if: >-
+      github.repository == 'nazeeh111/RoundProof' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.sha == inputs.revision
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency: stage-release-assets
+    env:
+      TAG: ${{ inputs.tag }}
+      DRAFT: ${{ inputs.draft_id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Replay from clean sources and assemble downloads
+        run: |
+          make -B freeze verify offline-change evidence check-explorer check-listings
+          python3 .github/package.py "$TAG"
+      - name: Attach only missing files and check all six GitHub digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$DRAFT" =~ ^[0-9]+$ ]]
+          endpoint="repos/$GITHUB_REPOSITORY/releases/$DRAFT"
+          gh api "$endpoint" > work/remote.json
+          env -u GH_TOKEN python3 .github/package.py "$TAG" --pending work/remote.json > work/missing
+          mapfile -t files < work/missing
+          if (( ${#files[@]} )); then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "${files[@]}"
+          fi
+          gh api "$endpoint" > work/remote.json
+          env -u GH_TOKEN python3 .github/package.py "$TAG" --verify-draft work/remote.json
