@@ -116,3 +116,10 @@ check-explorer:
 .PHONY: check-listings
 check-listings:
 	python3 explorer/listing.py
+
+.PHONY: gappa linux-native
+gappa:
+	python3 lemmas/gappa.py
+
+linux-native: work/replay check-listings
+	python3 linux.py

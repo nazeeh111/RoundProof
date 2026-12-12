@@ -1,0 +1,65 @@
+name: Native Linux and Coq
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/assurance.yml
+      - linux.py
+      - lemmas/gappa.py
+      - proofs/**
+      - check.py
+      - replay.cpp
+      - cross.py
+      - test-loaded.c
+      - oracle.c
+      - explorer/listing.py
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Prepare AArch64 tools and MPFR
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 g++-13 libmpfr-dev pkg-config
+          mkdir -p "$RUNNER_TEMP/toolchain"
+          ln -s /usr/bin/clang-18 "$RUNNER_TEMP/toolchain/clang"
+          ln -s /usr/bin/g++-13 "$RUNNER_TEMP/toolchain/g++"
+          echo "$RUNNER_TEMP/toolchain" >> "$GITHUB_PATH"
+      - name: Regenerate high-precision reference streams
+        run: ORACLE_BITS=192 make oracles
+      - name: Link, compare entry bytes and test every native return
+        run: make -B freeze linux-native
+
+  gappa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install Gappa and the Coq checker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gappa coq libcoq-gappa
+      - name: Prove and replay binary64 path error bounds
+        run: make gappa
+      - name: Collect generated obligations and proof scripts
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: path-proofs
+          path: |
+            work/gappa/*.g
+            work/gappa/*.v
+          if-no-files-found: error
+          retention-days: 14
