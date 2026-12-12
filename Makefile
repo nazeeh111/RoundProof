@@ -119,6 +119,7 @@ check-listings:
 
 .PHONY: gappa linux-native
 gappa:
+	python3 lemmas/midpoint.py
 	python3 lemmas/gappa.py
 
 linux-native: work/replay check-listings

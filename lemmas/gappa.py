@@ -1,7 +1,8 @@
 """Compare a uniform arithmetic bound with RP1's pointwise obligations.
 
 Generate both arithmetic paths directly from the decoded primary bodies.
-This does not prove an approximation bound, branch correctness or final rounding.
+A separate example checks the final narrowing at a single argument. These
+claims do not include the analytic remainder, decoder or guard semantics.
 """
 from pathlib import Path
 import re
@@ -12,6 +13,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from check import decode, need
+from midpoint import X, GOOD, FAST, value, literal, witness
 
 WORK = ROOT / 'work/gappa'
 BOUND = '[-1b-78,1b-78]'
@@ -56,13 +58,28 @@ def cases():
                     yield f'{target}_{style}_{mode}_{polynomial}', formula(graph, slow)
 
 
+def point_cases():
+    """At one input, also check the final narrowing of each arithmetic path."""
+    witness()
+    x = literal(value(X, 32))
+    for name, problem in cases():
+        if not name.startswith('log1pmx_tight_'):
+            continue
+        answer = GOOD if name.endswith('quintic') else FAST
+        y = literal(value(answer, 32))
+        lines = problem.splitlines()[:2]
+        lines.append('@narrow = float<ieee_32,ne>;')
+        lines.append(f'{{ x in [{x},{x}] -> narrow(path) in [{y},{y}] }}')
+        yield 'point_'+name, '\n'.join(lines)+'\n'
+
+
 def prove():
     WORK.mkdir(exist_ok=True, parents=True)
     print(subprocess.check_output(['gappa','--version'], stderr=subprocess.STDOUT, text=True).splitlines()[0])
     print(subprocess.check_output(['coqc','--version'], text=True).splitlines()[0])
     modules = []
     generate = check = 0
-    for name, problem in cases():
+    for name, problem in [*cases(), *point_cases()]:
         src, proof = WORK / (name+'.g'), WORK / (name+'.v')
         src.write_text(problem)
         start = time.monotonic()
@@ -76,10 +93,10 @@ def prove():
         generate += mid-start
         check += end-mid
         print(f'PASS {name} Gappa {mid-start:.6f} coqc {end-mid:.6f} seconds', flush=True)
-    need(len(modules)==16)
+    need(len(modules)==20 and sum(m.startswith('point_') for m in modules)==4)
     start = time.monotonic()
     subprocess.run(['coqchk','-silent',*modules], cwd=WORK, check=True)
-    print(f'PASS {len(modules)} path bounds Gappa {generate:.6f} coqc {check:.6f} '
+    print(f'PASS 16 path bounds and 4 narrowings Gappa {generate:.6f} coqc {check:.6f} '
           f'coqchk {time.monotonic()-start:.6f} seconds')
     _, test = next(cases())
     bad = test.replace(BOUND, '[1,2]')
@@ -99,7 +116,7 @@ def prove():
 
 if __name__ == '__main__':
     if sys.argv[1:] == ['--show']:
-        for name, problem in cases():
+        for name, problem in [*cases(), *point_cases()]:
             print('#', name)
             print(problem)
     else:

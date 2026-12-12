@@ -55,8 +55,7 @@ jobs:
           package-manager-cache: false
       - name: Install MPFR headers
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libmpfr-dev pkg-config
+          sh .github/ubuntu-deps.sh libmpfr-dev pkg-config
       - name: Regenerate both complete reference streams
         run: |
           ORACLE_BITS=192 make oracles

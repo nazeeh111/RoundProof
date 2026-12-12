@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - .github/workflows/assurance.yml
+      - .github/ubuntu-deps.sh
+      - lemmas/midpoint.py
       - linux.py
       - lemmas/gappa.py
       - proofs/**
@@ -29,8 +31,7 @@ jobs:
           persist-credentials: false
       - name: Prepare AArch64 tools and MPFR
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-18 g++-13 libmpfr-dev pkg-config
+          sh .github/ubuntu-deps.sh clang-18 g++-13 libmpfr-dev pkg-config
           mkdir -p "$RUNNER_TEMP/toolchain"
           ln -s /usr/bin/clang-18 "$RUNNER_TEMP/toolchain/clang"
           ln -s /usr/bin/g++-13 "$RUNNER_TEMP/toolchain/g++"
@@ -49,8 +50,7 @@ jobs:
           persist-credentials: false
       - name: Install Gappa and the Coq checker
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gappa coq libcoq-gappa
+          sh .github/ubuntu-deps.sh gappa coq libcoq-gappa
       - name: Prove and replay binary64 path error bounds
         run: make gappa
       - name: Collect generated obligations and proof scripts
