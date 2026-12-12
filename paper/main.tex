@@ -34,8 +34,8 @@ the entry bytes. Integer replay encloses the exact target for every input
 and checks the selected return. A second certificate proves a lower bound
 on the guard radius across 161 candidate coefficients per function.
 The resulting kernels evaluate a longer polynomial on 67,401 and 11,023
-of the \(\N\) inputs, respectively. Independent directed rounding and
-rational bounds check the results. The decoder and checker remain trusted.
+of the \(\N\) inputs, respectively. Directed rounding, rational bounds and
+local Coq proofs provide independent checks. The decoder and checker remain trusted.
 \end{abstract}
 
 \section{The question left by a rounded library call}
@@ -65,7 +65,7 @@ endpoint, infinities and NaNs are excluded. No claim covers other rounding
 modes, flags, traps, \texttt{errno}, or a surrounding dispatcher. These are
 partial subroutines. We make no claim of priority for the functions.
 
-\key{A reproducible one-bit error}
+\key{A reproducible one-ulp error}
 At input \bits{380005a4}, the initial logarithmic cubic returns
 \bits{b0000a9e} if narrowed immediately. Its guard index is 32785,
 inside the interval \([32422,33114]\). Two additional polynomial terms
@@ -113,7 +113,7 @@ at the instruction level. Our checker has no such foundational proof.\\
 We compare these methods by the guarantees they provide. Their verification
 times would concern different propositions. We measure our own full
 regeneration, independent reference evaluation, replay and reuse, and
-run separate solver checks for three restricted lemmas.
+check three solver lemmas and replay arithmetic bounds in Coq.
 
 \section{A finite contract for execution}
 For \(0\le i<2^{23}\) write \(m=2^{23}+i\) and \(x=m2^{-38}\).
@@ -428,7 +428,7 @@ Cold branch hint & 192/208 & Rejected branch or extent\\
 
 The backend experiment used Apple frontend IR with a Darwin stack-probe
 attribute removed, LLVM via llvmlite, and Apple's assembler and linker.
-It compares two backends with one frontend. Linux objects were
+It compares two backends with one frontend. The Linux objects in this table were
 cross-compiled only. In the generic CPU case a move of the guard constant
 precedes the recognized sequence. The 140-byte fused variant fails even
 when the digest is refreshed and length preserved. Rejection means
@@ -497,6 +497,61 @@ run reproduced all error counts and recorded the input hashes before
 and after measurement. The first two runs predate that manifest.
 
 \page
+\section{A uniform bound and a difficult input}
+\key{Independent checks of arithmetic expressions}
+We generated Gappa problems \cite{gappa} from each of the eight decoded
+graphs. Let \(P_j\) be the real polynomial with the stored dyadic
+coefficients for path \(j\in\{3,5\}\), and \(Y_j\) its rounded binary64
+evaluation before narrowing. The expression rounds the square and
+the final product separately. A fused site applies one rounding to the
+product and sum. A split site rounds the product first. We checked
+\[
+   2^{-15}\le x\le 2^{-14}
+   \quad\Longrightarrow\quad
+   \abs{Y_j(x)-P_j(x)}\le 2^{-78}.
+\]
+The closed real interval here is intentional. The original input contract
+remains half open. These 16 checks include repeated expressions because
+the two designs share their quintic. Approximation error relative to the
+transcendental function is a separate obligation.
+
+\key{Why this bound alone is insufficient}
+At the logarithmic input \(\bits{3844d544}\), or \(x=3224913\,2^{-36}\),
+let \(v\) and \(w\) be the binary32 numbers encoded by
+\(\bits{b097560b}\) and \(\bits{b097560c}\), respectively. Then
+\(w<v\). Exact evaluation of the stored quintic as a rational number
+gives, for their midpoint \(M=(w+v)/2\),
+\[
+   0.9067 < 2^{78}\big(P_5(x)-M\big) < 0.9068 .
+\]
+Thus the symmetric enclosure of radius \(2^{-78}\) around \(P_5(x)\)
+straddles \(M\). The degree-eight reference interval lies strictly in
+the cell of \(v\). In the minimum-radius design the cubic produces bin
+32,871, which triggers repair. Four further Gappa problems at this
+singleton input verified \(\rn{32}(Y_3(x))=w\) and
+\(\rn{32}(Y_5(x))=v\) under both contraction choices. The example
+identifies a limitation of the selected uniform bound. Tighter bounds
+and subdivision remain possible.
+
+Gappa 1.4.1 generated the 20 proof scripts in 0.127 seconds in one
+x86-64 Linux run. Coq 8.18.0 compiled them in 12.328 seconds and
+\texttt{coqchk} rechecked the modules in 26.252 seconds. These wall times
+concern the expressions above. They exclude problem generation, instruction
+decoding and exhaustive replay. We trust the translation to Gappa.
+The proofs do not establish the decoder, guard or analytic enclosure.
+
+\key{Execution on a second system}
+On little-endian AArch64 Linux we reassembled the eight instruction
+listings and checked the resulting object bytes against the archived
+records. After linking, we compared the bytes at each function pointer
+and checked FPCR before calling. All 67,108,864 returns matched fresh
+192-bit MPFR 4.2.1 streams. Separately, 12 Clang 18.1.3 builds of the
+optimized C sources and four GCC 13.3.0 builds using C\({+}{+}\)20 with
+C linkage failed the instruction grammar. We did not execute them.
+These results distinguish portability of accepted instruction sequences
+from reproducibility of a particular compiler layout.
+
+\page
 \section{Trust boundary and limitations}
 \key{From source to entry}
 The compiled body is checked on its own terms. Neither the generator's
@@ -521,7 +576,7 @@ symbol extent and excluded text relocations. Across two designs, two
 routines and three contraction settings (fast, on and off), all 12
 objects scheduled for Apple M1 passed. The four built with contraction
 set to on had fresh bytes and reusable graphs. All 12 generic variants
-were rejected. None of these ELF objects was executed on Linux.
+were rejected. This object study excludes execution.
 
 \key{What is checked independently}
 The series arguments, instruction decoding and semantics, Python runtime,
@@ -551,7 +606,7 @@ and checker hashes preserve the original contract. Before generating the
 optimized exponential bodies we also pinned the guard-witness description,
 checker and first optimized pair. A hash by itself cannot establish
 historical ordering. The portable offline targets are \file{make verify}
-and \file{make offline-change}. Live regeneration and comparison require
+and \file{make offline-change}. Regenerating the archived builds requires
 the matching Darwin toolchain. Exhaustive work grows with the number
 of encodings. Extending the range or supporting another rounding mode
 requires a new mathematical contract. An optional integration patch

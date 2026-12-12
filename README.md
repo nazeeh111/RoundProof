@@ -5,7 +5,7 @@ generates two small AArch64 kernels for binary32 residuals. Its standalone
 checker reads the entry bytes, reconstructs the arithmetic and guard, and
 verifies the result for every input in the stated range.
 
-[**Open the proof explorer**](https://nazeeh111.github.io/RoundProof/) · [Paper](output/pdf/kernel-certificates.pdf) · [arXiv source](output/pdf/arxiv-source.tar.gz) · [Certificates](proofs/tight/) · [CORE-MATH patch](PATCH.md)
+[**Open the proof explorer**](https://nazeeh111.github.io/RoundProof/) · [Downloads](https://github.com/nazeeh111/RoundProof/releases) · [Paper](output/pdf/kernel-certificates.pdf) · [arXiv source](output/pdf/arxiv-source.tar.gz) · [Certificates](proofs/tight/) · [CORE-MATH patch](PATCH.md)
 
 [![For log1pmx at 0x380005a4, the cubic is 41 bins past the midpoint. The guard catches it and corrects the output from 0xb0000a9e to 0xb0000a9d.](docs/cover.svg)](https://nazeeh111.github.io/RoundProof/#inspect?target=log1pmx&style=tight&mode=fast&x=0x380005a4)
 
@@ -15,7 +15,10 @@ to see a one-ULP error. Then inspect the
 [measured performance](https://nazeeh111.github.io/RoundProof/#speed)
 or [matching entry bytes](https://nazeeh111.github.io/RoundProof/#proof).
 The [offline explorer](explorer/) models one input at a time.
-Run the checker below for an exhaustive result.
+Run the checker below for an exhaustive result. The
+[release files](https://github.com/nazeeh111/RoundProof/releases)
+include a single-page offline copy, the paper and its source, the patch
+and SHA-256 checksums.
 
 ## Scope
 
@@ -36,6 +39,26 @@ quintic supplies two more terms. Arithmetic stays in binary64 until one
 binary32 conversion. A [separate witness check](GRID.md) proves the
 smallest admissible symmetric radius on the specified 161-point
 coefficient grid. Throughput depends on the caller and machine.
+
+## Evidence at a glance
+
+- **A difficult input.** At [`0x3844d544`](https://nazeeh111.github.io/RoundProof/#inspect?target=log1pmx&style=tight&mode=fast&x=0x3844d544)
+  the cubic rounds one ULP away from the reference. A uniform error
+  interval crosses the midpoint. [Exact rational arithmetic](lemmas/midpoint.py)
+  shows why, and [Gappa and Coq](results/gappa.txt) check the two
+  paths separately under both contraction choices.
+- **Executed code.** [Apple Silicon](results/mixed.csv) tests cover
+  all 16 contraction masks per routine. On [Arm64 Linux](results/linux-arm64.txt),
+  all eight reassembled entry bodies matched MPFR on every input.
+  Clang 18 and GCC 13 produced 16 other layouts the checker rejected.
+- **Performance.** The first M4 run measured 2.097 and 2.008 ns per
+  independent call for the minimum-radius fused builds in thread CPU time.
+  [Raw trials and repeats](PAPER.md) show variation and substantial
+  differences between thread CPU and wall time.
+- **Explorer.** Its [complete comparison](results/explorer-full.txt)
+  covers 67,108,864 modeled returns and all 256 block records.
+  The [listing check](results/listings.txt) reassembles every displayed
+  instruction and compares the resulting bytes.
 
 ## Replay from a clean checkout
 
@@ -87,7 +110,7 @@ split, short-path example. The printed decimal is illustrative.
 
 ## Regenerate and measure
 
-Use Apple Silicon and the matching Xcode toolchain for live tests.
+Use Apple Silicon and the matching Xcode toolchain to regenerate the original builds.
 The published builds used Apple Clang 21.0.0 on macOS 27.2.1.
 Load only trusted local builds. Run targets sequentially in a clean tree.
 
@@ -105,12 +128,15 @@ Other experiments have separate prerequisites.
 
 | Command | Result |
 |---|---|
+| `make linux-native` | On Arm64 Linux, after `make oracles`, verify and execute the eight listings and test fresh Clang and GCC layouts. |
+| `make gappa` | Generate 16 path bounds and four single-input rounding claims. Replay with Coq and reject a false control. |
 | `make cross` | Freestanding AArch64 Linux ELF tests with Clang's AArch64 backend. Object text only. |
 | `make matrix` | Darwin and ELF variations, including LLVM 22.1 via llvmlite 0.50.0. |
 | `make compare` | Integer comparisons of always-quintic and Taylor cubic alternatives. |
 | `make rational` | Independent exhaustive integer reference streams under `work/rational`. |
 | `make lemmas` | Three local SMT checks and their negative controls with Z3. |
 | `make evidence` | Reconcile evidence files, timing medians, input hashes and paper tables. |
+| `make check-listings` | Reassemble the displayed instructions using Clang with an AArch64 backend. |
 | `make check-explorer` | Check the generated offline page, cover and 69,008 one-input traces with Node 20+. |
 | `make paper` | Build the source archive and compile its extracted contents with pdfLaTeX or Tectonic. |
 

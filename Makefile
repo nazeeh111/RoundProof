@@ -92,6 +92,7 @@ cross: work/replay
 .PHONY: evidence paper patch-check
 evidence:
 	python3 evidence.py
+	python3 supplement.py
 
 paper: evidence
 	sh paper/build.sh

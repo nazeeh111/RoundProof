@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "Please cite the version of RoundProof you used and include the kernel digest for numerical results."
+title: "RoundProof"
+type: software
+authors:
+  - name: "RoundProof contributors"
+repository-code: "https://github.com/nazeeh111/RoundProof"
+url: "https://nazeeh111.github.io/RoundProof/"
+license: MIT
+keywords:
+  - correct rounding
+  - numerical verification
+  - binary32
+  - AArch64

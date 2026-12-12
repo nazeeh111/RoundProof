@@ -59,7 +59,11 @@ def build():
         token = '<!--'+slot+'-->'
         need(template.count(token)==1, 'Missing template slot '+slot)
         template = template.replace(token,source)
-    return (template.replace('</body>','<script type="text/plain" id="font-license">\n'+license_text+'</script>\n</body>')).encode('utf-8')
+    for kind, notice in [('code', (ROOT/'LICENSE').read_text()), ('font', license_text)]:
+        need('</script' not in notice.lower(), 'invalid license text')
+        license_tag = f'<script type="text/plain" id="{kind}-license">\n{notice}</script>\n'
+        template = template.replace('</body>', license_tag + '</body>')
+    return template.encode('utf-8')
 
 if __name__=='__main__':
     if sys.argv[1:] == ['--data']:

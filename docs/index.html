@@ -221,6 +221,10 @@ dialog p{margin-top:12px}
 dialog button{min-height:32px;min-width:32px}
 textarea{display:block;resize:vertical;background:var(--raised);color:var(--ink);font:13px/1.5 var(--mono);padding:12px;margin:16px 0;border:0;width:min(60vw,400px)}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:6px;border:1px solid var(--control);background:var(--raised);color:var(--ink);z-index:8;white-space:nowrap}
+@media(min-width:1001px){
+  #words{grid-template-rows:auto auto 1fr;align-items:start}
+  #words section:nth-child(3){grid-row:1/4;grid-column:2}
+}
 @media(max-width:1150px){
   .wrap{width:calc(100% - 48px)}.panel{padding:20px}.stat{padding-left:16px}.stat strong{font-size:22px}
   .cases{gap:12px}.inputs{gap:12px}.setting,.choice{gap:12px}.setting>span{font-size:12px}
@@ -823,7 +827,8 @@ if (typeof module !== 'undefined') module.exports = RP;
     text('quick-return',hex(t.result));
     $('quick').classList.toggle('bad',t.mismatch||t.riskMiss);
     $('verdict').classList.toggle('bad',t.mismatch||t.riskMiss);
-    const explanation=t.mismatch?'The simulated guard skips the repair. The return misses the reference by one ULP.':
+    const explanation=t.mismatch&&t.fallback?'The simulated longer path misses the rational reference. Reset to the compiled guard.':
+      t.mismatch?'The simulated guard skips the repair. The return misses the reference by one ULP.':
       t.riskMiss?'The return matches here, but the error bound reaches the midpoint. RP1 requires a fallback.':
       t.fallback?(corrected?'Two more terms correct the cubic by one ULP. Amber marks the changed bits.':
         'The guard takes the longer path. The cubic already rounds to the reference here.'):
@@ -1042,6 +1047,29 @@ if (typeof module !== 'undefined') module.exports = RP;
   });
   restore();
 })();
+</script>
+<script type="text/plain" id="code-license">
+MIT License
+
+Copyright (c) 2026 RoundProof contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 </script>
 <script type="text/plain" id="font-license">
 Copyright 2015 The Public Sans Project Authors (https://github.com/uswds/public-sans)

@@ -204,6 +204,10 @@ dialog p{margin-top:12px}
 dialog button{min-height:32px;min-width:32px}
 textarea{display:block;resize:vertical;background:var(--raised);color:var(--ink);font:13px/1.5 var(--mono);padding:12px;margin:16px 0;border:0;width:min(60vw,400px)}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:6px;border:1px solid var(--control);background:var(--raised);color:var(--ink);z-index:8;white-space:nowrap}
+@media(min-width:1001px){
+  #words{grid-template-rows:auto auto 1fr;align-items:start}
+  #words section:nth-child(3){grid-row:1/4;grid-column:2}
+}
 @media(max-width:1150px){
   .wrap{width:calc(100% - 48px)}.panel{padding:20px}.stat{padding-left:16px}.stat strong{font-size:22px}
   .cases{gap:12px}.inputs{gap:12px}.setting,.choice{gap:12px}.setting>span{font-size:12px}

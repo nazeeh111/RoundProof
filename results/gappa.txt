@@ -1,0 +1,33 @@
+Selected job output with timestamps and setup lines removed
+Commit fe39eefbef9dae32416b2d81b58fa177ca7d38e9
+https://github.com/nazeeh111/RoundProof/actions/runs/48942366057/job/150530117726
+ubuntu-24.04 x86-64, make gappa
+
+PASS x=3844d544 cubic=b097560c bin=32871 target=b097560b
+PASS 2^78 * (P5 - lower midpoint) = 82821516894394599602368928873662217794870121501/91343852333181432387730302044767688728495783936
+PASS strict gap between 0.9067 and 0.9068, uniform interval crosses
+Gappa 1.4.1
+The Coq Proof Assistant, version 8.18.0
+PASS log1pmx_tight_fast_cubic Gappa 0.004182 coqc 0.475072 seconds
+PASS log1pmx_tight_fast_quintic Gappa 0.007735 coqc 0.662387 seconds
+PASS log1pmx_tight_off_cubic Gappa 0.005147 coqc 0.523354 seconds
+PASS log1pmx_tight_off_quintic Gappa 0.010748 coqc 0.844221 seconds
+PASS log1pmx_sampled_fast_cubic Gappa 0.003841 coqc 0.472217 seconds
+PASS log1pmx_sampled_fast_quintic Gappa 0.007756 coqc 0.681707 seconds
+PASS log1pmx_sampled_off_cubic Gappa 0.005232 coqc 0.516180 seconds
+PASS log1pmx_sampled_off_quintic Gappa 0.010494 coqc 0.855214 seconds
+PASS expm1mx_tight_fast_cubic Gappa 0.003898 coqc 0.467298 seconds
+PASS expm1mx_tight_fast_quintic Gappa 0.007799 coqc 0.764120 seconds
+PASS expm1mx_tight_off_cubic Gappa 0.005115 coqc 0.512225 seconds
+PASS expm1mx_tight_off_quintic Gappa 0.010682 coqc 0.963911 seconds
+PASS expm1mx_sampled_fast_cubic Gappa 0.003786 coqc 0.466620 seconds
+PASS expm1mx_sampled_fast_quintic Gappa 0.007510 coqc 0.755379 seconds
+PASS expm1mx_sampled_off_cubic Gappa 0.004999 coqc 0.497062 seconds
+PASS expm1mx_sampled_off_quintic Gappa 0.010363 coqc 0.978555 seconds
+PASS point_log1pmx_tight_fast_cubic Gappa 0.003500 coqc 0.450658 seconds
+PASS point_log1pmx_tight_fast_quintic Gappa 0.004507 coqc 0.483410 seconds
+PASS point_log1pmx_tight_off_cubic Gappa 0.003758 coqc 0.453611 seconds
+PASS point_log1pmx_tight_off_quintic Gappa 0.005738 coqc 0.505168 seconds
+PASS 16 path bounds and 4 narrowings Gappa 0.126789 coqc 12.328369 coqchk 26.251984 seconds
+Negative control exit 1 Error: no contradiction was found.
+PASS refused false positive error interval [1,2]

@@ -6,6 +6,9 @@ on:
     paths:
       - .github/workflows/assurance.yml
       - .github/ubuntu-deps.sh
+      - paper/**
+      - output/pdf/**
+      - evidence.py
       - lemmas/midpoint.py
       - linux.py
       - lemmas/gappa.py
@@ -63,3 +66,26 @@ jobs:
             work/gappa/*.v
           if-no-files-found: error
           retention-days: 14
+
+  paper:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install pdfLaTeX and PDF inspection tools
+        run: sh .github/ubuntu-deps.sh texlive-latex-base texlive-latex-recommended texlive-fonts-recommended poppler-utils
+      - name: Verify shipped source and typeset a clean extraction
+        run: |
+          mkdir -p work/shipped
+          tar -xzf output/pdf/arxiv-source.tar.gz -C work/shipped
+          for name in main profile throughput timing; do
+            cmp "work/shipped/$name.tex" "paper/$name.tex"
+          done
+          make paper
+          pdfinfo output/pdf/kernel-certificates.pdf
+          pdffonts output/pdf/kernel-certificates.pdf
+          pdftotext output/pdf/kernel-certificates.pdf work/extracted.txt
+          grep -F 'b097560b' work/extracted.txt
+          if grep -iE 'RoundProof|[?][?]' work/extracted.txt; then exit 1; fi

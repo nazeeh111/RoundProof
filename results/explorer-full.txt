@@ -1,0 +1,31 @@
+Selected output of the successful references job, with timestamps and setup removed
+Commit fe39eefbef9dae32416b2d81b58fa177ca7d38e9
+https://github.com/nazeeh111/RoundProof/actions/runs/48943100149/job/150532515821
+ORACLE_BITS=192 make oracles
+make rational
+node explorer/test.cjs --exhaustive expm1mx and log1pmx in parallel
+
+MPFR 4.2.1 192 bits log1pmx [4194304,6291456) resolved
+MPFR 4.2.1 192 bits log1pmx [0,2097152) resolved
+MPFR 4.2.1 192 bits log1pmx [6291456,8388608) resolved
+MPFR 4.2.1 192 bits log1pmx [2097152,4194304) resolved
+9b091d2f5cfc0081d3275766f2dce683454c9d568127ce2fce8dd607f9161eaa  work/log1pmx.oracle
+MPFR 4.2.1 192 bits expm1mx [0,2097152) resolved
+MPFR 4.2.1 192 bits expm1mx [4194304,6291456) resolved
+MPFR 4.2.1 192 bits expm1mx [2097152,4194304) resolved
+MPFR 4.2.1 192 bits expm1mx [6291456,8388608) resolved
+001208119a49d54faa4fcbe7563baaba0062f7f9c84c3f32ad4740b9bd87a48f  work/expm1mx.oracle
+work/expm1mx.oracle: OK
+work/log1pmx.oracle: OK
+log1pmx resolved 8388608 power-of-two outputs 1 min margin floor in 2^-72 ulps 127531113043756 at 3844d544 9b091d2f5cfc0081d3275766f2dce683454c9d568127ce2fce8dd607f9161eaa
+expm1mx resolved 8388608 power-of-two outputs 1 min margin floor in 2^-72 ulps 384981149415864 at 380b6d67 001208119a49d54faa4fcbe7563baaba0062f7f9c84c3f32ad4740b9bd87a48f
+PASS complete expm1mx/sampled/fast 8388608 MPFR returns and all 32 block records in 65019 ms
+PASS complete log1pmx/sampled/fast 8388608 MPFR returns and all 32 block records in 68069 ms
+PASS complete expm1mx/sampled/off 8388608 MPFR returns and all 32 block records in 65739 ms
+PASS complete log1pmx/sampled/off 8388608 MPFR returns and all 32 block records in 71933 ms
+PASS complete expm1mx/tight/fast 8388608 MPFR returns and all 32 block records in 63008 ms
+PASS complete log1pmx/tight/fast 8388608 MPFR returns and all 32 block records in 66818 ms
+PASS complete expm1mx/tight/off 8388608 MPFR returns and all 32 block records in 65999 ms
+PASS complete 33554432 returns checked
+PASS complete log1pmx/tight/off 8388608 MPFR returns and all 32 block records in 69726 ms
+PASS complete 33554432 returns checked

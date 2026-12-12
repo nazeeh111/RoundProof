@@ -183,7 +183,8 @@
     text('quick-return',hex(t.result));
     $('quick').classList.toggle('bad',t.mismatch||t.riskMiss);
     $('verdict').classList.toggle('bad',t.mismatch||t.riskMiss);
-    const explanation=t.mismatch?'The simulated guard skips the repair. The return misses the reference by one ULP.':
+    const explanation=t.mismatch&&t.fallback?'The simulated longer path misses the rational reference. Reset to the compiled guard.':
+      t.mismatch?'The simulated guard skips the repair. The return misses the reference by one ULP.':
       t.riskMiss?'The return matches here, but the error bound reaches the midpoint. RP1 requires a fallback.':
       t.fallback?(corrected?'Two more terms correct the cubic by one ULP. Amber marks the changed bits.':
         'The guard takes the longer path. The cubic already rounds to the reference here.'):

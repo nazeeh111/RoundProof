@@ -62,7 +62,7 @@ view, the route always uses the compiled radius for the selected input.
 [test.cjs](test.cjs) checks 8,626 inputs for each build, including grid
 witnesses and neighbors, binade limits, block boundaries and a seeded
 sample. The [stored cross-check](../results/explorer-check.txt) used the
-hashed MPFR streams. The optional exhaustive run requires both streams
+hashed MPFR streams. The [exhaustive run](../results/explorer-full.txt) requires both streams
 and rebuilds all 256 block records with the browser arithmetic. Set
 `RP_AXE=1` with axe-core installed to check for automated WCAG A and AA
 findings in the main views. For a desktop and mobile browser check, install
