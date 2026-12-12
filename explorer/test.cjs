@@ -6,7 +6,10 @@ const crypto = require('node:crypto');
 const RP = require('./arithmetic.js');
 const html = fs.readFileSync('docs/index.html','utf8');
 const db = JSON.parse(html.split('<script type="application/json" id="records">')[1].split('</script>')[0]);
-const direct = process.argv.includes('--oracles');
+const exhaustive = process.argv[2] === '--exhaustive';
+const direct = exhaustive || process.argv.includes('--oracles');
+const only = exhaustive ? process.argv[3] : undefined;
+if(only) assert.ok(['log1pmx','expm1mx'].includes(only));
 const cursors = new Set([RP.LO,RP.END-1,0x380005a4,0x380005a2,0x38000422,0x3827b675,
   0x38206308,0x3844d544,0x380b6d67]);
 for (let i=0;i<32;i++) {
@@ -50,12 +53,38 @@ if(direct) {
 }
 let checks=0;
 for (const [key,k] of Object.entries(db.kernels)) {
+  if (only && k.target !== only) continue;
   const raw=Buffer.from(k.body,'hex');
   assert.deepEqual(raw,fs.readFileSync(k.base+'.bin'));
   assert.equal(k.record,fs.readFileSync(k.base+'.json','utf8'));
   assert.equal(k.sha,crypto.createHash('sha256').update(raw).digest('hex'));
   assert.equal(k.blocks.length,32);
   assert.equal(raw.length,k.mode==='fast'?140:156);
+  assert.equal(k.asm.length,raw.length / 4);
+  assert.equal(k.asm[k.guard+5],'b.hi .Lresult');
+  assert.equal(k.asm.at(-1),'ret');
+  if(exhaustive){
+    const start = Date.now();
+    for(let b=0;b<32;b++){
+      const first=RP.LO+b*2**18, last=first+2**18;
+      let slow=0,wrong=0,risks=0,error=0,clear=Infinity;
+      for(let x=first;x<last;x++){
+        const tr=RP.trace(k,x);
+        if(tr.result!==oracles[k.target].readUInt32LE((x-RP.LO)*4)){
+          assert.fail(key+' disagrees with MPFR at '+RP.hex(x));
+        }
+        if(tr.fallback)slow++;
+        else clear=Math.min(clear,tr.distance-tr.error);
+        wrong+=Number(tr.cubic!==tr.target);
+        risks+=Number(tr.risk);
+        error=Math.max(error,tr.error);
+      }
+      // Distance is integral in binary64 ulps. Subtracting ceil(error)
+      // thus gives floor(clearance), as in the standalone replay.
+      assert.deepEqual([slow,wrong,risks,error,clear],k.blocks[b],key+' block '+b);
+    }
+    console.log('PASS complete',key,RP.N,'MPFR returns and all 32 block records in',Date.now()-start,'ms');
+  }
   for(const bits of cursors){
     const t=RP.trace(k,bits);
     assert.equal(t.result,t.target);
@@ -84,3 +113,4 @@ for (const [key,k] of Object.entries(db.kernels)) {
   console.log('PASS',key,cursors.size,'inputs');
 }
 console.log('PASS',checks,'one-input traces',direct?'against MPFR streams':'against separate rational intervals');
+if(exhaustive) console.log('PASS complete',RP.N*(only?4:8),'returns checked');

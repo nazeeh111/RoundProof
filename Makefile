@@ -112,3 +112,7 @@ check-explorer:
 	python3 explorer/build.py --check
 	node explorer/art.cjs --check
 	node explorer/test.cjs
+
+.PHONY: check-listings
+check-listings:
+	python3 explorer/listing.py

@@ -9,7 +9,8 @@
   const hex = RP.hex;
   const pages = {inspect:'Rounding inspector',coverage:'Block coverage',speed:'Benchmarks',proof:'Certificate'};
   const domains = {
-    target:['log1pmx','expm1mx'], style:['tight','sampled'], mode:['fast','off'], clock:['cpu','wall']
+    target:['log1pmx','expm1mx'], style:['tight','sampled'], mode:['fast','off'], clock:['cpu','wall'],
+    measure:['independent','chain','errors','size']
   };
   const samples = {
     log1pmx:{repair:0x380005a4,edge:0x3827b675,fast:0x38000000},
@@ -20,7 +21,7 @@
     'Apple-f32':'Apple binary32','Apple-f64':'Apple binary64','CORE-f32':'CORE-MATH binary32',
     'atanh-series':'Atanh series'};
   const labels = ['Fallback calls','Cubic errors','Boundary risks','Maximum error','Fast clearance'];
-  const defaults = {page:'inspect',target:'log1pmx',style:'tight',mode:'fast',clock:'cpu',
+  const defaults = {page:'inspect',target:'log1pmx',style:'tight',mode:'fast',clock:'cpu',measure:'independent',
     bits:0x380005a4,radius:null,block:0,metric:2};
   let state = {...defaults};
   let current, toastTimer, compareTicket = 0;
@@ -64,7 +65,7 @@
     const p = new URLSearchParams({target:state.target,style:state.style,mode:state.mode,x:hex(state.bits)});
     if (state.page==='inspect' && state.radius!==null && state.radius!==kernel().graph[2]) p.set('r',state.radius);
     if (state.page==='coverage') {p.set('block',state.block); p.set('metric',state.metric);}
-    if (state.page==='speed') p.set('clock',state.clock);
+    if (state.page==='speed') {p.set('clock',state.clock);p.set('measure',state.measure);}
     return '#'+state.page+'?'+p.toString();
   }
   function save(push=false) {
@@ -177,6 +178,10 @@
     const corrected=t.target!==t.cubic;
     const verdict=t.mismatch?'Incorrect rounding':t.riskMiss?'Unguarded risk':t.fallback?'Quintic fallback':'Cubic fast path';
     text('verdict',verdict);
+    text('quick-verdict',verdict);
+    text('quick-kind',t.simulated?'Simulation':'Return value');
+    text('quick-return',hex(t.result));
+    $('quick').classList.toggle('bad',t.mismatch||t.riskMiss);
     $('verdict').classList.toggle('bad',t.mismatch||t.riskMiss);
     const explanation=t.mismatch?'The simulated guard skips the repair. The return misses the reference by one ULP.':
       t.riskMiss?'The return matches here, but the error bound reaches the midpoint. RP1 requires a fallback.':
@@ -199,6 +204,7 @@
   function drawCoverage() {
     const k=kernel(), f=state.metric, chosen=state.block;
     $('metric').value=f;
+    $('block-table').dataset.col=String(f+3);
     const w=Math.floor($('chart').getBoundingClientRect().width), h=230, left=w<640?50:54, top=14, base=h-32;
     const unit=(w-left-8)/32;
     const values=k.blocks.map(row=>row[f]), peak=Math.max(...values);
@@ -216,7 +222,7 @@
       svg+=`<rect x="${start+1}" y="${y(v)}" width="${Math.max(1,unit-2)}" height="${base-y(v)}" fill="${i===chosen?'var(--accent)':'#79797f'}"/>`;
       if((i+1)%(w<600?8:4)===0)svg+=`<text x="${start+unit/2}" y="${base+20}" text-anchor="middle">${i+1}</text>`;
     });
-    $('chart').innerHTML=`<svg role="img" aria-label="${labels[f]} for each block in input order" viewBox="0 0 ${w} ${h}">${svg}</svg><div class="hits">${values.map((v,i)=>`<button aria-label="Block ${i+1}, ${int(v)} ${labels[f]}" aria-pressed="${chosen===i}" title="Block ${i+1} · ${int(v)}" data-block="${i}"></button>`).join('')}</div>`;
+    $('chart').innerHTML=`<svg role="img" aria-label="${labels[f]} for each block in input order" viewBox="0 0 ${w} ${h}">${svg}</svg><div class="hits" style="left:${left}px" role="group" aria-label="Select a block with Left and Right">${values.map((v,i)=>`<button tabindex="${i===chosen?0:-1}" aria-label="Block ${i+1}, ${int(v)} ${labels[f]}" aria-pressed="${chosen===i}" title="Block ${i+1} · ${int(v)}" data-block="${i}"></button>`).join('')}</div>`;
     const start=RP.LO+chosen*2**18;
     $('block-info').innerHTML=`<strong>Block ${chosen+1}</strong><span class="mono">${hex(start)} – ${hex(start+2**18-1)}</span><span>${int(values[chosen])} ${f>=3?'binary64 ulps':labels[f].toLowerCase()}</span><button class="link" id="find-case">Trace a correction →</button>`;
     if (k.blocks[chosen][1]===0) $('find-case').textContent='Trace first input →';
@@ -227,6 +233,7 @@
 
   function benchmark() {
     const cpu=state.clock==='cpu';
+    $('bench-table').dataset.col=String(domains.measure.indexOf(state.measure)+2);
     const group=db.bench.filter(r=>r.target===state.target);
     const value=r=>+r[cpu?'cpu_independent':'ns_independent'];
     const max=Math.max(...group.map(value));
@@ -240,7 +247,8 @@
       Object.keys(stages).map(key=>{
         const a=db.cost.filter(r=>r.target===state.target && r.stage===key).sort((x,y)=>x.wall_seconds-y.wall_seconds);
         const m=a[2];
-        return row([stages[key],(+m.wall_seconds).toFixed(6),int(+m.centers_reused),m.blocks_reused+' / 32']);
+        const kept=int(+m.centers_reused)+' centers · '+m.blocks_reused+' blocks';
+        return row([stages[key]+'<small class="kept">Reused '+kept+'</small>',(+m.wall_seconds).toFixed(6),int(+m.centers_reused),m.blocks_reused+' / 32']);
       }));
   }
 
@@ -251,8 +259,19 @@
       ['Guard radius',k.graph[2]+' bins'],['Fused sites',k.graph[1]===15?'4 / 4':'0 / 4'],['Entry extent',n+' bytes']]);
     text('digest',k.sha);
     text('cmd','make -B work/replay\npython3 check.py '+k.target+' '+k.base+'.bin '+k.base+'.json');
-    const start=k.mode==='fast'?8:9;
-    $('words').innerHTML=k.body.match(/.{8}/g).map((w,i)=>`<span class="${i>=start && i<start+6?'guard':''}"><small>+${(i*4).toString(16).padStart(3,'0')}</small>${w.match(/../g).reverse().join('')}</span>`).join('');
+    const t=RP.trace(k,state.bits), words=k.body.match(/.{8}/g);
+    const exit=words.length-2, guard=k.guard;
+    const count=t.fallback?words.length:guard+8;
+    text('route',`At ${hex(t.bits)}, the compiled guard ${t.fallback?'selects the quintic':'branches directly to the return'}. The model visits ${count} of ${words.length} instructions.`);
+    const parts=[['Cubic',0,guard],['Guard',guard,guard+6],['Quintic',guard+6,exit],['Return · .Lresult',exit,words.length]];
+    $('words').innerHTML=parts.map(([title,first,end])=>{
+      const skipped=first===guard+6&&!t.fallback;
+      const block=words.slice(first,end).map((w,j)=>{
+        const i=first+j, hexWord=w.match(/../g).reverse().join('');
+        return `<li><small>+${(4*i).toString(16).padStart(3,'0')}</small><code>${hexWord}</code><code>${k.asm[i]}</code></li>`;
+      }).join('');
+      return `<section class="${first===guard?'guard':skipped?'skipped':''}"><h3>${title}<small>${skipped?'Skipped':(end-first)+' reached'}</small></h3><ol>${block}</ol></section>`;
+    }).join('');
     ++compareTicket;
     $('file').value='';
     text('match','No file selected'); $('match').className='';
@@ -323,6 +342,12 @@
   };
   $('reset').onclick=()=>setRadius(kernel().graph[2]);
   $('challenge').onclick=()=>setRadius(current.simulated?current.radius:Math.min(current.radius,Math.abs(current.delta)||current.radius)-1);
+  $('quick').onclick=()=>{$('result').focus({preventScroll:true});$('result').scrollIntoView({block:'center'});};
+  $('chart').onkeydown=e=>{
+    if(!e.target.matches('.hits button'))return;
+    const i=state.block, j={ArrowLeft:Math.max(0,i-1),ArrowRight:Math.min(31,i+1),Home:0,End:31}[e.key];
+    if(Number.isInteger(j)){e.preventDefault();document.querySelector(`.hits [data-block="${j}"]`).click();}
+  };
   $('prev').onclick=()=>changeBits(state.bits-1,state.radius);
   $('next').onclick=()=>changeBits(state.bits+1,state.radius);
   $('metric').onchange=e=>{state.metric=+e.target.value;drawCoverage();save();};
@@ -369,7 +394,11 @@
   window.addEventListener('hashchange',restore);
   window.addEventListener('resize',()=>{
     if(state.page==='inspect'&&current)ruler(current);
-    if(state.page==='coverage')drawCoverage();
+    if(state.page==='coverage'){
+      const focus=document.activeElement?.closest('.hits,#block-table');
+      drawCoverage();
+      if(focus)document.querySelector(`${focus.id?'#block-table':'.hits'} [data-block="${state.block}"]`)?.focus({preventScroll:true});
+    }
   });
   restore();
 })();

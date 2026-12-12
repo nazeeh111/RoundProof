@@ -53,7 +53,7 @@
   <header>
     <div class="wrap topline">
       <a class="wordmark" href="#inspect" data-page="inspect"><svg class="icon mark"><use href="#i-brand"/></svg>RoundProof</a>
-      <span class="crumb">/</span><span class="workspace">Proof explorer</span>
+      <span class="crumb" aria-hidden="true">/</span><span class="workspace">Proof explorer</span>
       <div class="spacer"></div>
       <a id="paper" href="https://github.com/nazeeh111/RoundProof/blob/main/output/pdf/kernel-certificates.pdf" target="_blank" rel="noopener">Paper <svg class="icon"><use href="#i-ext"/></svg></a>
       <a href="https://github.com/nazeeh111/RoundProof" target="_blank" rel="noopener">GitHub <svg class="icon"><use href="#i-ext"/></svg></a>
@@ -66,14 +66,15 @@
         <p class="subtitle">Binary32 <span>·</span> 2<sup>−15</sup> ≤ x &lt; 2<sup>−14</sup> <span>·</span> Nearest, ties to even</p>
       </div>
       <div class="actions">
+        <button data-help class="link guide-link"><svg class="icon"><use href="#i-help"/></svg> Read a trace</button>
         <button id="share" class="btn" aria-label="Copy case link" title="Copy case link"><svg class="icon"><use href="#i-link"/></svg><span>Copy case link</span></button>
         <button class="btn primary" id="primary" data-page="proof">View certificate</button>
       </div>
     </div>
     <div id="config">
       <div class="setting" id="routine"><span>Residual</span><div class="choice" role="group" aria-label="Residual"><button data-key="target" data-value="log1pmx">log1pmx</button><button data-key="target" data-value="expm1mx">expm1mx</button></div></div>
-      <div class="setting" id="design"><span>Guard</span><div class="choice" role="group" aria-label="Guard design"><button data-key="style" data-value="tight">Minimum</button><button data-key="style" data-value="sampled">Sampled</button></div></div>
-      <div class="setting" id="arithmetic"><span>Arithmetic</span><div class="choice" role="group" aria-label="Contraction"><button data-key="mode" data-value="fast">Fused</button><button data-key="mode" data-value="off">Split</button></div></div>
+      <div class="setting" id="design"><span>Guard</span><div class="choice" role="group" aria-label="Guard design"><button data-key="style" data-value="tight" title="Smallest admissible radius on the RP1 coefficient grid">Minimum</button><button data-key="style" data-value="sampled" title="Original sampled design, checked over every input">Sampled</button></div></div>
+      <div class="setting" id="arithmetic"><span>Arithmetic</span><div class="choice" role="group" aria-label="Contraction"><button data-key="mode" data-value="fast" title="Four fused multiply-add instructions">Fused</button><button data-key="mode" data-value="off" title="Separate multiplication and addition">Split</button></div></div>
       <div class="setting" id="clocks" hidden><span>Clock</span><div class="choice" role="group" aria-label="Clock"><button data-key="clock" data-value="cpu">Thread CPU</button><button data-key="clock" data-value="wall">Wall</button></div></div>
     </div>
     <div id="notice" role="alert" hidden></div>
@@ -97,12 +98,17 @@
             </div>
           </div>
           <p id="invalid" class="error" role="alert" hidden></p>
+          <button type="button" id="quick" title="Go to the return details">
+            <span><small id="quick-kind"></small><strong id="quick-verdict"></strong></span>
+            <span class="mono" id="quick-return"></span>
+            <svg class="icon"><use href="#i-arrow"/></svg>
+          </button>
           <div id="ruler" class="ruler"></div>
           <div class="row radius-row"><label for="range">Guard radius</label><div class="radius-value"><button id="reset" class="subtle" hidden>Reset</button><input id="radius" type="number" min="0" max="2047" step="1" aria-label="Radius in bins"><span>bins</span></div></div>
           <input type="range" min="0" max="2047" step="1" id="range" aria-label="Simulate guard radius">
           <div class="row muted fine"><span>0</span><button id="challenge">Try skipping this fallback</button><span>2,047</span></div>
         </article>
-        <article class="panel result" aria-live="polite" aria-atomic="true">
+        <article id="result" class="panel result" tabindex="-1" aria-live="polite" aria-atomic="true">
           <div class="row"><h2>Return value</h2><span id="kind" class="subtle"></span></div>
           <div class="number lead" id="return"></div>
           <div id="bitstrip" aria-label="Result bits"></div>
@@ -130,6 +136,12 @@
     <section id="speed" class="view" hidden>
       <article class="panel"><div class="row"><h2>Time per call</h2><a class="link" data-file="results/trials-bound.csv">Raw trials ↗</a></div>
         <p id="bench-intro"></p>
+        <div id="measures" class="choice" role="group" aria-label="Performance column">
+          <button data-key="measure" data-value="independent">Independent</button>
+          <button data-key="measure" data-value="chain">Chain</button>
+          <button data-key="measure" data-value="errors">Errors</button>
+          <button data-key="measure" data-value="size">Size</button>
+        </div>
         <div id="bench-table" class="overflow"></div>
         <p class="subtle" id="bench-note"></p>
       </article>
@@ -157,23 +169,28 @@
           <button class="link" id="download-bin"><svg class="icon"><use href="#i-down"/></svg> Download matching bytes</button>
         </article>
       </div>
-      <details class="panel" open><summary>Instruction words</summary><p>Little-endian words from the certified entry point. Offsets are hexadecimal bytes. Amber marks the six guard instructions.</p><div id="words"></div></details>
+      <details class="panel listing" open>
+        <summary>Instruction path</summary>
+        <p id="route"></p>
+        <p class="subtle">Each row shows a byte offset in hex, a little-endian instruction word and its AArch64 assembly. The branch target is labeled .Lresult. Amber marks the guard.</p>
+        <div id="words"></div>
+      </details>
       <div class="panel"><h2>Trust boundary</h2><p>RP1 checks the returned bits in s0 for the stated input interval on little-endian AArch64 with FPCR zero. The caller checks the range. The model excludes flags, errno and all other inputs and modes.</p><p>The decoder, integer arithmetic, enclosure argument, runtimes and hardware are trusted. Live use also assumes a trusted loader and stable entry bytes. The checker itself has no machine-checked soundness proof.</p><a class="link" data-file="FORMAT.md">Read the RP1 format ↗</a></div>
     </section>
     <footer><span>RP1 · AArch64 · FPCR 0</span><button class="link" data-help>How to read a trace <svg class="icon"><use href="#i-help"/></svg></button></footer>
   </main>
-  <dialog id="guide">
-    <div class="row"><h2>How to read a trace</h2><button aria-label="Close" id="close"><svg class="icon"><use href="#i-close"/></svg></button></div>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="row guide-head"><h2 id="guide-title">How to read a trace</h2><button aria-label="Close" id="close"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <p>Choose a residual and type any binary32 encoding from <code>0x38000000</code> to <code>0x387fffff</code>. Press Enter to trace it. The arrow buttons step by one input.</p>
     <h3>Why two paths?</h3>
     <p>The fast cubic can land close to the midpoint between two binary32 answers. The guard reads 16 low significand bits of the binary64 result. Bin 32,768 begins at the midpoint. A bin inside the inclusive guard triggers a quintic with two extra terms.</p>
-    <p>One ULP is the local spacing between adjacent floating-point values. The trace recomputes one input with integers, including an independent degree-eight rational enclosure. It is separate from the exhaustive checker.</p>
+    <p>One ULP is the local spacing between adjacent floating-point values. Each trace uses integer arithmetic and a degree-eight rational enclosure. Run the standalone checker for a full replay.</p>
     <h3>What can I change?</h3>
-    <p>Fused and split select the compiled arithmetic. Minimum uses the smallest symmetric radius on a fixed grid of 161 coefficients under the RP1 risk rule. Sampled uses the original design. Changing just the radius simulates an uncertified decision. Use Reset to return to the recorded graph.</p>
+    <p>Fused uses four multiply-add instructions. Split rounds products separately. Minimum uses the smallest admissible radius on the 161-point coefficient grid. Sampled is the original design. Moving the slider simulates an uncertified change. Reset restores the compiled guard.</p>
     <h3>What does the full run cover?</h3>
     <p>Each certificate covers 32 blocks of 262,144 inputs. The offline checker decodes the actual bytes and recomputes all obligations. <a data-file="README.md">Reproduction instructions ↗</a></p>
   </dialog>
-  <dialog id="manual"><h2>Copy text</h2><textarea id="copy-text" readonly rows="4" aria-label="Text to copy"></textarea><form method="dialog"><button class="btn">Done</button></form></dialog>
+  <dialog id="manual" aria-labelledby="copy-title"><h2 id="copy-title">Copy text</h2><textarea id="copy-text" readonly rows="4" aria-label="Text to copy"></textarea><form method="dialog"><button class="btn">Done</button></form></dialog>
   <div role="status" id="toast" hidden></div>
   <script type="application/json" id="records"><!--RECORDS--></script>
   <script><!--ARITHMETIC--></script>

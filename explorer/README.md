@@ -40,8 +40,10 @@ has no runtime package dependencies, analytics or remote requests on load.
 ```sh
 make explorer
 make check-explorer
+make check-listings               # Clang with its AArch64 assembler
 make oracles                      # requires the MPFR development package
 node explorer/test.cjs --oracles
+node explorer/test.cjs --exhaustive  # optional full MPFR and block comparison
 ```
 
 [build.py](build.py) reads the real certificates, checks canonical form,
@@ -52,15 +54,23 @@ uses BigInt for a single-input evaluation and compares the two enclosing
 endpoints with a separate degree-eight rational interval. The browser
 never executes entry bytes. Use `make -B freeze verify` for exhaustive replay.
 
+[listing.py](listing.py) renders the words as AArch64 instructions. The
+listing check reassembles all eight displays in a freestanding object
+and compares every byte with its archived entry extent. On the certificate
+view, the route always uses the compiled radius for the selected input.
+
 [test.cjs](test.cjs) checks 8,626 inputs for each build, including grid
 witnesses and neighbors, binade limits, block boundaries and a seeded
 sample. The [stored cross-check](../results/explorer-check.txt) used the
-hashed MPFR streams. For a desktop and mobile browser check, install
+hashed MPFR streams. The optional exhaustive run requires both streams
+and rebuilds all 256 block records with the browser arithmetic. Set
+`RP_AXE=1` with axe-core installed to check for automated WCAG A and AA
+findings in the main views. For a desktop and mobile browser check, install
 Chrome and run the following in a disposable checkout.
 
 ```sh
-npm install --prefix work/browser --ignore-scripts --no-audit --no-fund playwright-core@1.55.1
-NODE_PATH="$PWD/work/browser/node_modules" node explorer/browser-test.cjs
+npm install --prefix work/browser --ignore-scripts --no-audit --no-fund playwright-core@1.55.1 axe-core@4.10.3
+RP_AXE=1 NODE_PATH="$PWD/work/browser/node_modules" node explorer/browser-test.cjs
 ```
 
 Set `RP_BROWSER` to an installed Chromium executable to override Chrome.

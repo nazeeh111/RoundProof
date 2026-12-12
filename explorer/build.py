@@ -6,6 +6,7 @@ import hashlib
 import json
 import sys
 from urllib.parse import quote
+from listing import listing
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -43,7 +44,7 @@ def database():
                 kernels[f'{target}/{style}/{mode}'] = dict(
                     target=target,mode=mode,style=style,base=base,sha=proof['sha256'],
                     body=raw.hex(),record=record.decode('ascii'),blocks=proof['blocks'],
-                    graph=graph[:3]+list(map(str,graph[3:])))
+                    graph=graph[:3]+list(map(str,graph[3:])), **listing(raw))
     return dict(kernels=kernels,bench=csv_rows('bench-bound.csv'),cost=csv_rows('cost.csv'))
 
 def build():

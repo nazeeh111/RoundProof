@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      exhaustive:
+        description: 'Check all 67,108,864 explorer returns and 256 blocks'
+        type: boolean
+        default: false
       gallery:
         description: 'Include a self-contained browser gallery in the review log'
         type: boolean
@@ -38,7 +42,7 @@ jobs:
 
   references:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -61,6 +65,14 @@ jobs:
       - name: Compare explorer traces against MPFR
         run: node explorer/test.cjs --oracles
 
+      - name: Check every browser-model return and block statistic
+        if: inputs.exhaustive && github.event_name == 'workflow_dispatch'
+        run: |
+          node explorer/test.cjs --exhaustive expm1mx &
+          exp_pid=$!
+          node explorer/test.cjs --exhaustive log1pmx
+          wait "$exp_pid"
+
   explorer:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -73,16 +85,16 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Reconcile evidence and check the generated site
-        run: make evidence check-explorer
+        run: make evidence check-explorer check-listings
       - name: Exercise all views in offline Chrome
         run: |
-          npm install --prefix "$RUNNER_TEMP/roundproof-browser" --ignore-scripts --no-fund --no-audit playwright-core@1.55.1
-          NODE_PATH="$RUNNER_TEMP/roundproof-browser/node_modules" node explorer/browser-test.cjs
+          npm install --prefix "$RUNNER_TEMP/roundproof-browser" --ignore-scripts --no-fund --no-audit playwright-core@1.55.1 axe-core@4.10.3
+          RP_AXE=1 NODE_PATH="$RUNNER_TEMP/roundproof-browser/node_modules" node explorer/browser-test.cjs
       - name: Build a portable visual review
         if: always()
         run: python3 explorer/report.py > work/screens/review.html
       - name: Show review HTML for manual inspection
-        if: inputs.gallery && github.event_name == 'workflow_dispatch'
+        if: always() && inputs.gallery && github.event_name == 'workflow_dispatch'
         run: |
           echo '::group::Browser gallery HTML'
           cat work/screens/review.html

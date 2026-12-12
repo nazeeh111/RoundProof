@@ -1,0 +1,8 @@
+PASS  expm1mx/sampled/fast 140 reassembled entry bytes
+PASS  expm1mx/sampled/off 156 reassembled entry bytes
+PASS  expm1mx/tight/fast 140 reassembled entry bytes
+PASS  expm1mx/tight/off 156 reassembled entry bytes
+PASS  log1pmx/sampled/fast 140 reassembled entry bytes
+PASS  log1pmx/sampled/off 156 reassembled entry bytes
+PASS  log1pmx/tight/fast 140 reassembled entry bytes
+PASS  log1pmx/tight/off 156 reassembled entry bytes

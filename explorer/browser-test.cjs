@@ -13,6 +13,7 @@ async function test(browser,width,height) {
   const context = await browser.newContext({viewport:{width,height},acceptDownloads:true,offline:true});
   const page = await context.newPage();
   const errors = [];
+  const axeFindings=new Set();
   page.setDefaultTimeout(15000);
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('request', r=>{if(/^https?:/.test(r.url())) errors.push('Unexpected network dependency');});
@@ -21,10 +22,18 @@ async function test(browser,width,height) {
   const text = async id=>(await by(id).textContent()).trim();
   const pick = val=>page.locator('[data-value="'+val+'"]').click();
   async function shot(name) {
+    if(process.env.RP_AXE && ['inspector','coverage','benchmarks','certificate','guide'].includes(name)) {
+      if(!await page.evaluate(()=>!!window.axe))await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+      const violations=await page.evaluate(async()=>{
+        const result=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});
+        return result.violations.map(v=>[v.id,v.impact,v.nodes.slice(0,3).map(n=>[n.target,n.failureSummary])]);
+      });
+      for(const v of violations)axeFindings.add(name+' '+JSON.stringify(v));
+    }
     const report=await page.evaluate(async ()=>{
       await document.fonts.ready;
       const visible=nodes=>Array.from(nodes).filter(el=>el.offsetWidth&&el.offsetHeight);
-      const boxes=visible(document.querySelectorAll('button, .stat, .stepper, .panel, .heading, .row, main'));
+      const boxes=visible(document.querySelectorAll('button, .stat, .stepper, .panel, .heading, .row, main, .overflow, #words li'));
       const overflow=boxes.filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>el.id||el.className||el.textContent.slice(0,35));
       const svgText=[...document.querySelectorAll('.ruler svg text, #chart svg text')].filter(el=>el.getBoundingClientRect().width);
       const collisions=[];
@@ -51,8 +60,15 @@ async function test(browser,width,height) {
     assert.match(await text('verdict'),/Quintic fallback/);
     assert.match(await text('summary'),/67,401/);
     assert.match(await text('detail'),/one ULP/);
+    if(width<=1000){
+      assert.equal(await text('quick-return'),'0xb0000a9d');
+      const box=await by('quick').boundingBox();
+      assert.ok(box && box.y+box.height<height-64,'return should appear on the first screen');
+    }
     await by('challenge').click();
     assert.equal(await text('kind'),'Simulation');
+    assert.equal(await text('quick-return'),'0xb0000a9e');
+    assert.equal(await text('quick-verdict'),'Incorrect rounding');
     await shot('simulation');
     assert.equal(await text('return'),'0xb0000a9e');
     assert.equal(await text('verdict'),'Incorrect rounding');
@@ -67,6 +83,11 @@ async function test(browser,width,height) {
     await page.locator('[data-case="fast"]').click();
     assert.equal(await text('verdict'),'Cubic fast path');
     assert.equal(await by('prev').isDisabled(),true);
+    await nav('proof');
+    assert.match(await text('route'),/16 of 35 instructions/);
+    assert.equal(await page.locator('#words .skipped li').count(),19);
+    assert.equal(await page.locator('#words .guard li').count(),6);
+    await nav('inspect');
     await by('next').click();
     assert.equal(await by('bits').inputValue(),'0x38000001');
     await by('bits').fill('38800000'); await by('bits').press('Enter');
@@ -84,6 +105,10 @@ async function test(browser,width,height) {
     await shot('coverage');
     assert.equal(await by('block-table').locator('tbody tr').count(),32);
     await by('metric').selectOption('3');
+    await page.locator('.hits [data-block="0"]').press('ArrowRight');
+    assert.match(await text('block-info'),/Block 2\b/);
+    await page.locator('.hits [data-block="1"]').press('End');
+    assert.match(await text('block-info'),/Block 32/);
     await page.locator('.hits [data-block="25"]').click();
     assert.match(await text('block-info'),/Block 26/);
     await by('find-case').click();
@@ -91,10 +116,20 @@ async function test(browser,width,height) {
     assert.ok(parseInt(await by('bits').inputValue(),16)>=0x38000000+25*262144);
     await nav('speed');
     await shot('benchmarks');
+    if(width<=860){
+      for(const choice of ['chain','errors','size','independent']){
+        await pick(choice);
+        assert.equal(await page.locator('#bench-table th:visible').count(),2);
+        assert.ok(await by('bench-table').evaluate(el=>el.scrollWidth<=el.clientWidth+1),choice);
+      }
+    }
     await pick('wall');
     assert.match(await text('bench-intro'),/Wall time/);
     await nav('proof');
     await shot('certificate');
+    assert.match(await text('route'),/39 of 39 instructions/);
+    await by('words').scrollIntoViewIfNeeded();
+    await shot('listing');
     const base='proofs/tight/expm1mx-off';
     assert.match(await text('cmd'),/proofs\/tight\/expm1mx-off\.bin/);
     for(const [id,ext] of [['json','.json'],['download-bin','.bin']]){
@@ -115,6 +150,7 @@ async function test(browser,width,height) {
     await page.goto(url+'#inspect?target=__proto__&style=x&x=ffffffff&r=-1');
     await by('notice').waitFor({state:'visible'});
     assert.deepEqual(errors,[]);
+    assert.deepEqual([...axeFindings],[]);
     console.log('PASS browser',width+'x'+height,'all views, simulation, input bounds, file match and downloads');
   } finally {
     if(errors.length)console.error(errors);
