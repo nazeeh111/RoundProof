@@ -106,11 +106,12 @@ async function test(browser,width,height) {
     assert.equal(await by('block-table').locator('tbody tr').count(),32);
     await by('metric').selectOption('3');
     await page.locator('.hits [data-block="0"]').press('ArrowRight');
-    assert.match(await text('block-info'),/Block 2\b/);
+    assert.equal(await page.locator('#block-info strong').textContent(),'Block 2');
+    assert.equal(await page.locator('#block-info .mono').textContent(),'0x38040000 – 0x3807ffff');
     await page.locator('.hits [data-block="1"]').press('End');
-    assert.match(await text('block-info'),/Block 32/);
+    assert.equal(await page.locator('#block-info strong').textContent(),'Block 32');
     await page.locator('.hits [data-block="25"]').click();
-    assert.match(await text('block-info'),/Block 26/);
+    assert.equal(await page.locator('#block-info strong').textContent(),'Block 26');
     await by('find-case').click();
     assert.equal(await text('verdict'),'Quintic fallback');
     assert.ok(parseInt(await by('bits').inputValue(),16)>=0x38000000+25*262144);
@@ -154,6 +155,7 @@ async function test(browser,width,height) {
     console.log('PASS browser',width+'x'+height,'all views, simulation, input bounds, file match and downloads');
   } finally {
     if(errors.length)console.error(errors);
+    if(axeFindings.size)console.error([...axeFindings]);
     await context.close();
   }
 }

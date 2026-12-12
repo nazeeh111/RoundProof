@@ -19,6 +19,7 @@ permissions:
 
 jobs:
   replay:
+    if: github.event_name != 'workflow_dispatch' || !(inputs.gallery || inputs.exhaustive)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -41,6 +42,7 @@ jobs:
         run: make patch-check
 
   references:
+    if: github.event_name != 'workflow_dispatch' || !inputs.gallery || inputs.exhaustive
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
