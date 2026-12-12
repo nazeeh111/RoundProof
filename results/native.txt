@@ -1,54 +1,136 @@
+sed 's|  check.py$|  results/frozen/check.py|' results/freeze.sha256 | shasum -c -
+FORMAT.md: OK
+results/frozen/check.py: OK
+replay.cpp: OK
+generate.py: OK
+proofs/log1pmx-fast.bin: OK
+proofs/log1pmx-fast.json: OK
+proofs/log1pmx-off.bin: OK
+proofs/log1pmx-off.json: OK
+proofs/log1pmx.c: OK
+shasum -c results/grid-freeze.sha256
+FORMAT.md: OK
+GRID.md: OK
+check_grid.py: OK
+optimize.py: OK
+tune.cpp: OK
+proofs/tight/log1pmx-fast.bin: OK
+proofs/tight/log1pmx-fast.json: OK
+proofs/tight/log1pmx-off.bin: OK
+proofs/tight/log1pmx-off.json: OK
+proofs/tight/log1pmx.c: OK
+proofs/tight/log1pmx.grid: OK
 mkdir -p work
 c++ -O3 -std=c++17 -Wall -Wextra replay.cpp -o work/replay
 python3 check.py log1pmx proofs/log1pmx-fast.bin proofs/log1pmx-fast.json \
 	 log1pmx proofs/log1pmx-off.bin proofs/log1pmx-off.json \
 	 expm1mx proofs/expm1mx-fast.bin proofs/expm1mx-fast.json \
 	 expm1mx proofs/expm1mx-off.bin proofs/expm1mx-off.json
-PASS proofs/log1pmx-fast.bin reuse none seconds 0.793345
-PASS proofs/log1pmx-off.bin reuse enclosures seconds 0.61627
-PASS proofs/expm1mx-fast.bin reuse none seconds 1.050904
-PASS proofs/expm1mx-off.bin reuse enclosures seconds 0.681962
+PASS proofs/log1pmx-fast.bin reuse none seconds 9.575943
+PASS proofs/log1pmx-off.bin reuse enclosures seconds 7.513944
+PASS proofs/expm1mx-fast.bin reuse none seconds 10.107084
+PASS proofs/expm1mx-off.bin reuse enclosures seconds 7.91262
 python3 negative.py
-failed obligation
-failed obligation
-failed obligation
-failed obligation
-REJECT mutable-alias certificate mismatch
-REJECT coverage certificate mismatch
-REJECT mode certificate mismatch
-REJECT identity certificate mismatch
-REJECT domain certificate mismatch
-REJECT flags certificate mismatch
-REJECT stale-after-contraction certificate mismatch
-REJECT duplicate-key certificate mismatch
-REJECT call unsupported opcode 94000000
-REJECT return exit
-REJECT branch branch
-REJECT alias unsupported instruction graph
-REJECT fmsub unsupported opcode 1f438803
-REJECT load unsupported opcode f9400000
-REJECT bad-source 4
-REJECT radius-zero numerical obligation
-REJECT slow-coefficient numerical obligation
-REJECT mutable-alias certificate mismatch
-REJECT coverage certificate mismatch
-REJECT mode certificate mismatch
-REJECT identity certificate mismatch
-REJECT domain certificate mismatch
-REJECT flags certificate mismatch
-REJECT stale-after-contraction certificate mismatch
-REJECT duplicate-key certificate mismatch
-REJECT call unsupported opcode 94000000
-REJECT return exit
-REJECT branch branch
-REJECT alias unsupported instruction graph
-REJECT fmsub unsupported opcode 1f438803
-REJECT load unsupported opcode f9400000
-REJECT bad-source 4
-REJECT radius-zero numerical obligation
-REJECT slow-coefficient numerical obligation
+PASS  rejected mutable-alias certificate mismatch
+PASS  rejected coverage certificate mismatch
+PASS  rejected mode certificate mismatch
+PASS  rejected identity certificate mismatch
+PASS  rejected domain certificate mismatch
+PASS  rejected flags certificate mismatch
+PASS  rejected stale-after-contraction certificate mismatch
+PASS  rejected duplicate-key certificate mismatch
+PASS  rejected call unsupported opcode 94000000
+PASS  rejected return exit
+PASS  rejected branch branch
+PASS  rejected alias unsupported instruction graph
+PASS  rejected fmsub unsupported opcode 1f438803
+PASS  rejected load unsupported opcode f9400000
+PASS  rejected bad-source 4
+PASS  rejected radius-zero numerical obligation
+PASS  rejected slow-coefficient numerical obligation
+PASS  rejected mutable-alias certificate mismatch
+PASS  rejected coverage certificate mismatch
+PASS  rejected mode certificate mismatch
+PASS  rejected identity certificate mismatch
+PASS  rejected domain certificate mismatch
+PASS  rejected flags certificate mismatch
+PASS  rejected stale-after-contraction certificate mismatch
+PASS  rejected duplicate-key certificate mismatch
+PASS  rejected call unsupported opcode 94000000
+PASS  rejected return exit
+PASS  rejected branch branch
+PASS  rejected alias unsupported instruction graph
+PASS  rejected fmsub unsupported opcode 1f438803
+PASS  rejected load unsupported opcode f9400000
+PASS  rejected bad-source 4
+PASS  rejected radius-zero numerical obligation
+PASS  rejected slow-coefficient numerical obligation
+PASS  34 negative tests
+python3 session_test.py
+PASS  rejected immutable bytes and target required
+PASS  rejected immutable certificate required
+PASS  rejected session busy
+PASS  rejected session busy
+PASS  rejected certificate mismatch
+PASS  rejected certificate mismatch
+PASS  rejected certificate mismatch
+PASS  rebound compiler variant log1pmx all 32 blocks reused
+PASS  rejected certificate mismatch
+PASS  rebound compiler variant expm1mx all 32 blocks reused
+PASS  rejected inactive session
+PASS  session exclusivity, response binding and byte-sensitive reuse
+python3 check_grid.py
+PASS log1pmx fast radius 260 161 witnesses and RP1 none
+PASS log1pmx off radius 260 161 witnesses and RP1 enclosures
+PASS expm1mx fast radius 42 161 witnesses and RP1 none
+PASS expm1mx off radius 42 161 witnesses and RP1 enclosures
+python3 grid_test.py
+PASS  rejected log1pmx omission incomplete grid
+PASS  rejected log1pmx outside witness outside domain
+PASS  rejected log1pmx false witness witness has positive clearance
+PASS  rejected log1pmx inflated insufficient lower bound at numerator 1398045
+PASS  rejected log1pmx radius 259 numerical obligation
+PASS  rejected expm1mx omission incomplete grid
+PASS  rejected expm1mx outside witness outside domain
+PASS  rejected expm1mx false witness witness has positive clearance
+PASS  rejected expm1mx inflated insufficient lower bound at numerator 1398081
+PASS  rejected expm1mx radius 41 numerical obligation
 python3 livecheck.py
 PASS loaded log1pmx-fast none
 PASS loaded log1pmx-off enclosures
 PASS loaded expm1mx-fast none
 PASS loaded expm1mx-off enclosures
+python3 optimize.py native log1pmx proofs/tight
+PASS loaded tight log1pmx-fast none
+PASS loaded tight log1pmx-off enclosures
+python3 optimize.py native expm1mx proofs/tight
+PASS loaded tight expm1mx-fast none
+PASS loaded tight expm1mx-off enclosures
+python3 change.py --offline
+log1pmx original 140 49b98ca30177ba24da51b235c4bbe8f0be572291d625500f43f63e79a03e9a0d 0 PASS work/change/log1pmx-original.bin reuse none seconds 10.936436
+log1pmx armv8 140 5836a52b77f5b90f98670df47d11f96aa3c31a848d5bd3311301456658bb35fe 1 REJECT unsupported instruction graph
+log1pmx O0 312 536758a6eb95c734a8fa6d9f3a296904cb37ac2f385d1ef35f6f41906e95e1c5 1 REJECT extent
+expm1mx original 140 311e692143d4b3c3e581534e128bd5c48087c1d4c492ada44498c251a9dc6c66 0 PASS work/change/expm1mx-original.bin reuse none seconds 10.105786
+expm1mx armv8 140 d4e7e372cb1b3f1a033bcea4012fc3bf276d36ba6c05dd72fffa897453d3b401 1 REJECT unsupported instruction graph
+expm1mx O0 312 813957011a5a080e62ff3caf9f01cab1ff9b9ab6f1f12ea5f9a7a66fbff60d07 1 REJECT extent
+python3 change.py
+log1pmx original 140 49b98ca30177ba24da51b235c4bbe8f0be572291d625500f43f63e79a03e9a0d 0 PASS work/change/log1pmx-original.bin reuse none seconds 7.95413
+log1pmx armv8 140 5836a52b77f5b90f98670df47d11f96aa3c31a848d5bd3311301456658bb35fe 1 REJECT unsupported instruction graph
+log1pmx O0 312 536758a6eb95c734a8fa6d9f3a296904cb37ac2f385d1ef35f6f41906e95e1c5 1 REJECT extent
+expm1mx original 140 311e692143d4b3c3e581534e128bd5c48087c1d4c492ada44498c251a9dc6c66 0 PASS work/change/expm1mx-original.bin reuse none seconds 8.981255
+expm1mx armv8 140 d4e7e372cb1b3f1a033bcea4012fc3bf276d36ba6c05dd72fffa897453d3b401 1 REJECT unsupported instruction graph
+expm1mx O0 312 813957011a5a080e62ff3caf9f01cab1ff9b9ab6f1f12ea5f9a7a66fbff60d07 1 REJECT extent
+python3 example.py
+PASS  log1pmx / fast / input 0x380005a4
+Cubic       0xb0000a9e
+Guard       32785 in [32422, 33114] = True
+Path        quintic fallback
+Return      0xb0000a9d
+Reference   -4.6581213873130420169214e-10
+mkdir -p work
+sed '/^int main/,$d' replay.cpp > work/arithmetic.hpp
+c++ -O3 -std=c++17 -Wall -Wextra compare.cpp -o work/compare
+work/compare
+target,always_quintic_errors,taylor_cubic_errors,guard_radius,guard_count
+log1pmx,0,116892,2048,525142
+expm1mx,0,19581,342,88239

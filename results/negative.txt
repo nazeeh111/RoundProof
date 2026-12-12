@@ -1,38 +1,35 @@
-failed obligation
-failed obligation
-failed obligation
-failed obligation
-REJECT mutable-alias certificate mismatch
-REJECT coverage certificate mismatch
-REJECT mode certificate mismatch
-REJECT identity certificate mismatch
-REJECT domain certificate mismatch
-REJECT flags certificate mismatch
-REJECT stale-after-contraction certificate mismatch
-REJECT duplicate-key certificate mismatch
-REJECT call unsupported opcode 94000000
-REJECT return exit
-REJECT branch branch
-REJECT alias unsupported instruction graph
-REJECT fmsub unsupported opcode 1f438803
-REJECT load unsupported opcode f9400000
-REJECT bad-source 4
-REJECT radius-zero numerical obligation
-REJECT slow-coefficient numerical obligation
-REJECT mutable-alias certificate mismatch
-REJECT coverage certificate mismatch
-REJECT mode certificate mismatch
-REJECT identity certificate mismatch
-REJECT domain certificate mismatch
-REJECT flags certificate mismatch
-REJECT stale-after-contraction certificate mismatch
-REJECT duplicate-key certificate mismatch
-REJECT call unsupported opcode 94000000
-REJECT return exit
-REJECT branch branch
-REJECT alias unsupported instruction graph
-REJECT fmsub unsupported opcode 1f438803
-REJECT load unsupported opcode f9400000
-REJECT bad-source 4
-REJECT radius-zero numerical obligation
-REJECT slow-coefficient numerical obligation
+PASS  rejected mutable-alias certificate mismatch
+PASS  rejected coverage certificate mismatch
+PASS  rejected mode certificate mismatch
+PASS  rejected identity certificate mismatch
+PASS  rejected domain certificate mismatch
+PASS  rejected flags certificate mismatch
+PASS  rejected stale-after-contraction certificate mismatch
+PASS  rejected duplicate-key certificate mismatch
+PASS  rejected call unsupported opcode 94000000
+PASS  rejected return exit
+PASS  rejected branch branch
+PASS  rejected alias unsupported instruction graph
+PASS  rejected fmsub unsupported opcode 1f438803
+PASS  rejected load unsupported opcode f9400000
+PASS  rejected bad-source 4
+PASS  rejected radius-zero numerical obligation
+PASS  rejected slow-coefficient numerical obligation
+PASS  rejected mutable-alias certificate mismatch
+PASS  rejected coverage certificate mismatch
+PASS  rejected mode certificate mismatch
+PASS  rejected identity certificate mismatch
+PASS  rejected domain certificate mismatch
+PASS  rejected flags certificate mismatch
+PASS  rejected stale-after-contraction certificate mismatch
+PASS  rejected duplicate-key certificate mismatch
+PASS  rejected call unsupported opcode 94000000
+PASS  rejected return exit
+PASS  rejected branch branch
+PASS  rejected alias unsupported instruction graph
+PASS  rejected fmsub unsupported opcode 1f438803
+PASS  rejected load unsupported opcode f9400000
+PASS  rejected bad-source 4
+PASS  rejected radius-zero numerical obligation
+PASS  rejected slow-coefficient numerical obligation
+PASS  34 negative tests

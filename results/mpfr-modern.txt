@@ -1,0 +1,18 @@
+MPFR 4.2.2 192 bits log1pmx [6291456,8388608) resolved
+MPFR 4.2.2 192 bits log1pmx [0,2097152) resolved
+MPFR 4.2.2 192 bits log1pmx [2097152,4194304) resolved
+MPFR 4.2.2 192 bits log1pmx [4194304,6291456) resolved
+9b091d2f5cfc0081d3275766f2dce683454c9d568127ce2fce8dd607f9161eaa  work/log1pmx.oracle
+real 797.47
+user 169.64
+sys 4.35
+MPFR 4.2.2 192 bits expm1mx [0,2097152) resolved
+MPFR 4.2.2 192 bits expm1mx [6291456,8388608) resolved
+MPFR 4.2.2 192 bits expm1mx [4194304,6291456) resolved
+MPFR 4.2.2 192 bits expm1mx [2097152,4194304) resolved
+001208119a49d54faa4fcbe7563baaba0062f7f9c84c3f32ad4740b9bd87a48f  work/expm1mx.oracle
+real 173.33
+user 36.26
+sys 1.17
+work/expm1mx.oracle: OK
+work/log1pmx.oracle: OK

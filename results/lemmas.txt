@@ -1,0 +1,4 @@
+Z3 version 4.15.5 - 64 bit
+PASS lemmas/guard.smt2 unsat, control sat, seconds 1.22845
+PASS lemmas/enclosure.smt2 unsat, control sat, seconds 0.33668
+PASS lemmas/round.smt2 unsat, control sat, seconds 0.24351

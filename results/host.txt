@@ -1,0 +1,12 @@
+Host and source identities for the captured repeat
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+      Chip: Apple M4
+      Total Number of Cores: 10 (4 Performance and 6 Efficiency)
+Apple clang version 21.0.0 (clang-2100.4.1.1)
+Target: arm64-apple-darwin27.2.0
+CORE-MATH mirror e0a3599597503f2af90311c82e2ca92dc06c789a
+log1pf.c 59acff34f935b17d07d1e08bce1b5ef32c1558ad
+expm1f.c 3d13d0f2008e4a18e556248a0044989b20334e37
+62c96bd6845a61bf7a28e31f4567750ae14c344f4ec16795e83cbd4064957dac  results/run.json

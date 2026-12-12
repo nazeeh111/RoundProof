@@ -1,41 +1,46 @@
-# Proposed CORE-MATH change
+# CORE-MATH integration proposal
 
-**Subject** Add opt-in AArch64 certificate replay for two binary32 residual kernels
+**Subject** Add opt-in entry-byte replay for two binary32 residual kernels
 
-The patch introduces support/roundproof and a README link. It leaves the
-public API, existing sources, default build and packaging unchanged. It
-addresses the cancellation that remains if a caller subtracts x from a
-rounded log1pf or expm1f. The experiment is confined to positive
-[2⁻¹⁵, 2⁻¹⁴) in nearest-even mode. It cannot serve as a general libm entry.
+The patch adds only `support/roundproof/`. It provides a reproducible
+comparison against the in-tree log1pf and expm1f routines without changing
+any existing implementation, default build, exported header or ABI.
+Both residuals are restricted to positive binary32 inputs in
+[2⁻¹⁵, 2⁻¹⁴) under nearest-even. A production caller would need dispatch
+and treatment of all other inputs. This is an experiment, with no
+confirmed upstream acceptance.
 
-The [base mirror revision](https://github.com/lntue/core-math/commit/e0a3599597503f2af90311c82e2ca92dc06c789a)
-is e0a3599597503f2af90311c82e2ca92dc06c789a. From a clean checkout at
-that revision with the patch in its parent directory, run
+## Apply and validate
+
+Start from [the pinned mirror](https://github.com/lntue/core-math/commit/e0a3599597503f2af90311c82e2ca92dc06c789a).
+Place [the Git patch](core-math-roundproof.patch) in the parent directory.
 
 ```sh
 git apply --check ../core-math-roundproof.patch
 git apply ../core-math-roundproof.patch
-make -C support/roundproof -B verify
-make -C support/roundproof native
-make -C support/roundproof oracles
-make -C support/roundproof bench
+make -C support/roundproof -B freeze verify offline-change demo
 git apply --reverse --check ../core-math-roundproof.patch
 ```
 
-Replay uses Python 3.10+ and a C++17 compiler with 128-bit integers.
-The later steps require the matching Apple Silicon toolchain and MPFR.
-Use git apply --reverse on unchanged patch contents to back out the source
-change. Generated work files are ignored.
+The offline checks need Python 3.10+, Make, shasum and a C++17 compiler
+with 128-bit integers. To reverse the source change after review, use
+`git apply --reverse` on an unchanged patch. Generated work files are
+ignored. See the [included maintainer instructions](integration.md)
+for native testing, MPFR, and mixed contraction cases.
 
-The patch test used the exact upstream README and the two source blobs
-needed for the benchmark in a fresh Git repository. It tested forward
-application, frozen hashes, offline tests, live native verification,
-benchmark linkage and reverse applicability. A full upstream checkout,
-integration CI, maintainer review and acceptance remain unconfirmed.
-For regeneration, place the pinned upstream README.md in work/README.md
-and run sh patch.sh from the standalone RoundProof directory. It checks
-all three upstream blob IDs first.
+## Provenance and limits
 
-The GitHub mirror provided log1pf.c (59acff34f935b17d07d1e08bce1b5ef32c1558ad)
-and expm1f.c (3d13d0f2008e4a18e556248a0044989b20334e37). The patch uses
-the in-tree copies. See results/patch-test.txt for the local test log.
+The benchmark links the pinned tree's two binary32 sources. Their Git blob IDs are
+
+- `src/binary32/log1p/log1pf.c` — `59acff34f935b17d07d1e08bce1b5ef32c1558ad`
+- `src/binary32/expm1/expm1f.c` — `3d13d0f2008e4a18e556248a0044989b20334e37`
+
+The GitHub mirror returned these IDs. `sh patch.sh --check` reconstructs
+the proposal from a fixed file list, compares it byte for byte, applies it
+to a new Git tree containing those exact source blobs, checks tree identity,
+and tests forward and reverse applicability. On Darwin arm64 it also
+checks live entries and links the in-tree benchmark. When oracle streams
+are available it runs that benchmark. See [the test log](results/patch-test.txt).
+The full upstream clone and its CI remain unverified. No issue, merge
+request or acceptance is claimed. To regenerate after editing, run
+`sh patch.sh --write`. It replaces the patch only after the tests pass.

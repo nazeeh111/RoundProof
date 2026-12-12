@@ -1,10 +1,12 @@
 """Standalone RP1 verifier. Requires a trusted local build of replay.cpp."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import struct
 import subprocess
 import sys
+import threading
 import time
 
 def need(v, msg='unsupported instruction graph'):
@@ -12,6 +14,7 @@ def need(v, msg='unsupported instruction graph'):
         raise ValueError(msg)
 
 def decode(code, name):
+    need(type(code) is bytes and type(name) is str, 'immutable bytes and target required')
     need(name in ('log1pmx','expm1mx'), 'target')
     need(len(code)%4==0 and 100<=len(code)<=192, 'extent')
     words=[v for v, in struct.iter_unpack('<I',code)]
@@ -106,32 +109,57 @@ def decode(code, name):
     return [int(name=='log1pmx'),flags,r,a,b,d,e]
 
 class Session:
+    """One exclusive request at a time. Use a new Session in each worker."""
     def __init__(self, *, stderr=None):
-        self.cache={}
+        self._cache={}
+        self._lock=threading.Lock()
+        self._owner=os.getpid()
+        self._broken=False
         self.p=subprocess.Popen([Path(__file__).resolve().parent/'work/replay'],
                                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=stderr,text=True)
 
     def close(self):
-        self.p.stdin.close()
-        need(self.p.wait()==0,'replay failed')
+        self._enter()
+        try:
+            self.p.stdin.close()
+            self.p.stdout.close()
+            need(self.p.wait()==0,'replay failed')
+        finally:
+            self._lock.release()
+
+    def _enter(self):
+        need(os.getpid()==self._owner,'inherited session')
+        need(self._lock.acquire(blocking=False),'session busy')
 
     def prove(self,code,name):
+        self._enter()
+        try:
+            need(not self._broken and self.p.poll() is None,'inactive session')
+            return self._prove(code,name)
+        finally:
+            self._lock.release()
+
+    def _prove(self,code,name):
         graph=decode(code,name)
         key=tuple(graph)
         reuse='graph'
-        if key not in self.cache:
+        if key not in self._cache:
+            # An interrupted exchange must never pair an old reply with a new graph.
+            self._broken=True
             print(*graph,file=self.p.stdin,flush=True)
             result=list(map(int,self.p.stdout.readline().split()))
-            need(len(result)==161,'numerical obligation')
+            need(len(result)==161 and result[0] in (0,1),'numerical obligation')
             reuse='enclosures' if result[0] else 'none'
-            self.cache[key]=[result[j:j+5] for j in range(1,161,5)]
+            self._cache[key]=tuple(tuple(result[j:j+5]) for j in range(1,161,5))
+            self._broken=False
         return dict(format='RP1',target=name,abi='A64-LE-RN',lo='38000000',end='38800000',
-                    sha256=hashlib.sha256(code).hexdigest(),graph=graph,blocks=[row.copy() for row in self.cache[key]]),reuse
+                    sha256=hashlib.sha256(code).hexdigest(),graph=graph,blocks=[list(row) for row in self._cache[key]]),reuse
 
 def canonical(c):
     return (json.dumps(c,sort_keys=True,separators=(',',':'))+'\n').encode()
 
 def verify(session,name,raw,cert):
+    need(type(cert) is bytes,'immutable certificate required')
     proof,reuse=session.prove(raw,name)
     need(canonical(proof)==cert,'certificate mismatch')
     return reuse

@@ -1,0 +1,644 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in,headheight=14pt,footskip=30pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Checking Correct Rounding in Compiled Binary32 Residual Kernels},pdfauthor={}}
+\urlstyle{same}
+\newcommand{\rn}[1]{\operatorname{RN}_{#1}}
+\newcommand{\ulp}{\operatorname{ulp}}
+\DeclareMathOperator{\fl}{fl}
+\newcommand{\bits}[1]{\mbox{\texttt{#1}}}
+\newcommand{\logr}{L}
+\newcommand{\expr}{E}
+\newcommand{\abs}[1]{\lvert#1\rvert}
+\newcommand{\N}{8{,}388{,}608}
+\newcommand{\key}[1]{\par\medskip\noindent\textbf{#1}\quad}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\page}{\clearpage}
+\setlength{\parindent}{1.3em}
+\setlength{\emergencystretch}{1.5em}
+\renewcommand{\arraystretch}{1.12}
+\raggedbottom
+\begin{document}
+\begin{center}
+{\LARGE\bfseries Checking Correct Rounding in Compiled\\[4pt] Binary32 Residual Kernels\par}
+\end{center}
+\begin{abstract}
+We check the final AArch64 instructions of two functions that lose accuracy
+when assembled from rounded library results. The functions are
+\(\log(1+x)-x\) and \(\exp(x)-1-x\) on the single binary32 binade
+\(2^{-15}\le x<2^{-14}\), with round-to-nearest, ties-to-even.
+A decoder recovers the arithmetic, contraction choices and branch from
+the entry bytes. Integer replay encloses the exact target for every input
+and checks the selected return. A second certificate proves a lower bound
+on the guard radius across 161 candidate coefficients per function.
+The resulting kernels evaluate a longer polynomial on 67,401 and 11,023
+of the \(\N\) inputs, respectively. Independent directed rounding and
+rational bounds check the results. The decoder and checker remain trusted.
+\end{abstract}
+
+\section{The question left by a rounded library call}
+A caller that needs \(\logr(x)=\log(1+x)-x\) faces a second cancellation
+after evaluating \(\log(1+x)\). At \(x=2^{-15}\), the residual has magnitude
+about \(2^{-31}\). The binary32 spacing just below \(2^{-15}\) is \(2^{-39}\),
+whereas just below \(2^{-31}\) it is \(2^{-55}\). Even a correctly rounded
+first call can discard many bits needed by the residual. The same issue
+occurs for \(\expr(x)=\exp(x)-1-x\). The logarithmic residual appears in
+algorithms for incomplete gamma and discrete probabilities
+\cite{maechler,rmath}.
+
+The question here is whether a small proof record can be replayed against
+the instructions that the caller actually invokes. An optimizer may contract
+a product and sum, schedule a constant early, or split a cold block.
+A claim about a polynomial written in C leaves those choices open.
+Our verifier begins at the entry address, recognizes two paths, and checks
+each possible argument. Its evidence is compact because verification
+repeats the finite computation.
+
+\key{Scope of the result}
+The input is a scalar binary32 value with unsigned representation in
+\([\bits{38000000},\bits{38800000})\) in hexadecimal. The result is the low
+32 bits of register \(v_0\). The caller enforces this precondition.
+Both zeros, negative arguments, subnormals, every other binade, the upper
+endpoint, infinities and NaNs are excluded. No claim covers other rounding
+modes, flags, traps, \texttt{errno}, or a surrounding dispatcher. These are
+partial subroutines. We make no claim of priority for the functions.
+
+\key{A reproducible one-bit error}
+At input \bits{380005a4}, the initial logarithmic cubic returns
+\bits{b0000a9e} if narrowed immediately. Its guard index is 32785,
+inside the interval \([32422,33114]\). Two additional polynomial terms
+move the rounded result to \bits{b0000a9d}, the unique answer allowed
+by the enclosure. A correct certificate must account for both the
+exception and the instructions that divert execution to the repair.
+
+\page
+\section{Position among existing methods}
+The CORE-MATH catalogue includes binary32 \texttt{log1p} and
+\texttt{expm1}. Its test infrastructure supports exhaustive unary checks
+\cite{core,mirror}. RLIBM searches intervals of values that round to
+the desired output. RLibm-MultiRound handles changes in the ambient mode
+through rounding-invariant outputs or input bounds \cite{rlibm,multiround}.
+We found no direct binary32 residual interface with the entry-byte
+guarantee above in these catalogues. We therefore use the two ordinary
+calls followed by subtraction as composition baselines. The resulting
+errors belong to the compositions. We have no comparable RLIBM timing.
+
+\begin{table}[h]
+\centering\small
+\caption{Where evidence attaches in related approaches.}
+\label{tab:methods}
+\begin{tabular}{@{}p{.235\linewidth}p{.715\linewidth}@{}}
+\toprule
+Method & Checked object and relevance here\\
+\midrule
+Gappa \cite{gappa} & Propagates interval bounds through a specified expression and can
+emit formal proof evidence. Connecting the expression to a final entry point
+is a separate step.\\[3pt]
+FloVer \cite{flover} & Formally verified validators check range and roundoff
+certificates. A uniform bound can still leave inputs close to a midpoint.\\[3pt]
+FloatLib \cite{floatlib} & Proves arithmetic backends against encoded
+semantics in Lean. Its semantic coverage goes well beyond this small decoder.\\[3pt]
+Ziv \cite{ziv} & Supports staged implementation and extended arithmetic with
+a compiler targeting C. Subsequent machine-code choices matter in this study.\\[3pt]
+CompCert \cite{compcert} & Establishes semantic preservation for a supported
+source language through assembly. Our contract starts at a specific byte string.\\[3pt]
+s2n-bignum \cite{s2n} & Uses HOL Light machine models to prove arithmetic
+at the instruction level. Our checker has no such foundational proof.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We compare these methods by the guarantees they provide. Their verification
+times would concern different propositions. We measure our own full
+regeneration, independent reference evaluation, replay and reuse, and
+run separate solver checks for three restricted lemmas.
+
+\section{A finite contract for execution}
+For \(0\le i<2^{23}\) write \(m=2^{23}+i\) and \(x=m2^{-38}\).
+The input arrives in \(s_0\) and is widened exactly to binary64. Assume
+little-endian AArch64, FPCR zero throughout, untrapped scalar arithmetic,
+a valid return address in \(x_{30}\), and the usual volatile registers
+\cite{abi,arm}. Every intermediate floating-point operation uses 53
+significant bits with nearest-even rounding. The return conversion has 24
+significant bits. All relevant nonzero quantities are normal.
+The square \(z=x^2\) needs at most 48 bits and is exact.
+This binade keeps the exponent fixed on input but crosses output binades.
+It permits complete replay with a table of \(2^{23}\) integer centers per
+target. The table is computed within the checking process and discarded
+at exit.
+
+\page
+\section{What the verifier reconstructs}
+Write \(\rn p\) for nearest-even rounding to \(p\) significant bits. For a
+bit \(j\), define the result of one decoded stage by
+\[
+ S_j(u,v)=
+ \begin{cases}
+ \rn{53}(xu+v),& j=1,\\
+ \rn{53}(\rn{53}(xu)+v),&j=0 .
+ \end{cases}
+\]
+The four bits \(j_0,\ldots,j_3\) encode independent contraction choices.
+With \(h=-1/2\) for \(\logr\) and \(h=1/2\) for \(\expr\), the two paths compute
+\begin{align}
+ y &= \rn{53}\bigl(zS_{j_0}(a,h)\bigr),\\
+ w &= \rn{53}\bigl(z S_{j_3}(S_{j_2}(S_{j_1}(e,d),b),h)\bigr).
+\end{align}
+The cubic uses a searched coefficient \(a\). The longer path uses binary64
+approximations to \((b,d,e)=(1/3,-1/4,1/5)\) or \((1/6,1/24,1/120)\).
+The checker reads their exact bit patterns. The fallback spends more
+operations at the same precision. The final conversion acts on one of
+\(y,w\), never on an intermediate library return.
+
+\key{A guard implemented with integer instructions}
+Let \(T\) contain the low 29 significand bits of \(\abs y\), and set
+\(B=\lfloor T/2^{13}\rfloor\). The midpoint in the current binary32
+spacing corresponds to \(T=2^{28}\). With integer \(0\le r\le2047\), the
+guard is
+\begin{equation}
+ \abs{B-32768}\le r
+ \quad\Longleftrightarrow\quad
+ (B+r-32768)\bmod 2^{32}\le 2r .
+ \label{eq:guard}
+\end{equation}
+The right-hand form supports an unsigned comparison followed by
+\texttt{B.HI} to skip the fallback. Both paths meet at a shared
+\texttt{FCVT} and \texttt{RET}.
+
+\key{Rejecting unrecognized changes}
+The verifier parses 32-bit instruction words and tracks the values of
+registers symbolically. It allows move-wide constants, specified
+\texttt{FMOV} and \texttt{FCVT} forms, scalar \texttt{FMUL}, \texttt{FADD}
+and \texttt{FMADD}, and a six-word guard using either a shift with unsigned
+halfword extension or a bit-field extract. It checks source registers,
+clobbers, branch displacement, final conversion source and return register.
+The length must be \(39-\sum_{i=0}^3 j_i\) words, where the sum counts fused
+sites. Memory accesses, calls, other branches and arbitrary scheduling
+of the guard are unsupported. A digest alone never authorizes a body.
+
+\key{What a replay record contains}
+The caller supplies a target independently. The record includes the
+target, bounds, ABI, a SHA-256 digest of the entire extent, the decoded
+arithmetic graph and 32 consecutive blocks of \(2^{18}\) inputs. Each
+block gives the number of fallbacks, the number of wrong unguarded
+returns, the number of risks, a maximum error and a minimum clearance.
+The checker regenerates the canonical serialization and compares all
+bytes. Missing blocks, duplicate fields and trailing bytes fail equality.
+Only a single straight-line path before the guard and a single repair
+path after it are admitted.
+\page
+\section{Integer replay and the enclosure argument}
+\subsection{Bounding the target independently of the polynomial}
+Set \(Q=2^{76}\). Remove \(x^2\) from the series, initialize \(t_2=Q/2\),
+and compute positive integer magnitudes for \(3\le k\le7\) by
+\[
+  t_k=\left\lfloor\frac{t_{k-1}m\alpha_k}{k2^{38}}\right\rfloor,
+  \qquad
+  \alpha_k=\begin{cases} k-1&(\logr),\\1&(\expr).\end{cases}
+\]
+Use \(C=\sum_{k=2}^7(-1)^{k-1}t_k\) for \(\logr\) and
+\(C=\sum_{k=2}^7t_k\) for \(\expr\). Each magnitude recurrence contracts by
+less than \(2^{-14}\). The five downward truncations together perturb the
+sum by at most \(5/(1-2^{-14})\) units of \(1/Q\). After factoring out the
+square, the alternating logarithm tail is bounded by \(x^6/8\), giving
+\(Qx^6/8<2^{-11}\). The positive exponential tail is at most
+\(x^6/(8!(1-x))\). Thus the following integers in units of \(2^{-152}\)
+enclose the true magnitude:
+\begin{equation}
+ A=(\abs C-16)m^2,\qquad D=(\abs C+16)m^2.
+ \label{eq:bounds}
+\end{equation}
+The magnitude is positive in both cases and the signs are known. The
+checker requires the two endpoints to round to the same 24-bit value.
+
+\subsection{Replaying actual arithmetic}
+An accepted normal coefficient with unbiased exponent \(a'\in[-8,-1]\)
+has an integer representation on the \(1/Q\) grid. Replay also requires
+each coefficient to be within \(1/1000\) of its respective Taylor value on
+that grid. In a stage the product and aligned sum use units \(2^{-114}\).
+For a split step replay rounds the product before addition. After rounding
+the sum, exact divisibility by \(2^{38}\) is checked before returning to
+the factor grid. The final multiplication by \(m^2\) uses units \(2^{-152}\).
+
+For an unsigned magnitude \(v\) discarding \(k>0\) bits, write
+\(p=\lfloor v/2^k\rfloor\bmod 2\). Integer nearest-even rounding is
+\[
+ 2^k\left\lfloor\frac{v+2^{k-1}-1+p}{2^k}\right\rfloor .
+\]
+This includes significand carry. With no discarded bits the result is
+unchanged. Coefficient bounds keep every stage magnitude below one,
+the aligned intermediate magnitudes below \(2^{115}\), and the scaled
+final magnitudes below \(2^{124}\). Recurrence numerators are below
+\(2^{103}\). Signed and unsigned 128-bit arithmetic suffice.
+
+\key{Why the fixed scales work}
+The least allowed magnitude of a decoded coefficient is \(2^{-8}\).
+The small perturbation at each addition is below \(2^{-14}\), so the
+sum remains normal and its binary64 spacing is coarser than the factor
+grid. Even the smallest relevant product of a coefficient and the input
+is far above binary64 underflow. Before rounding, multiplying a 76-bit
+factor by \(m\) needs at most 100 bits. Multiplication by \(m^2\) needs
+at most 124. These bounds also leave room for the rounding bias.
+
+\page
+\section{A certificate for the guard radius}
+Let \(Y=2^{152}\abs y\) and let \(U\) be the binary64 spacing at \(y\) in
+the same integer units. With \(A,D\) from \eqref{eq:bounds} define
+\[
+ \Delta=\max(\abs{Y-A},\abs{Y-D}),\qquad
+ M=\abs{T-2^{28}}U,\qquad
+ \mathrm{risk}\ \Longleftrightarrow\ M\le\Delta .
+\]
+Replay requires every risk to select \(w\). It separately checks that the
+decoded final magnitude rounds to the common endpoint result and that its
+sign is correct, on every input. This final check matters at powers of two,
+where the smaller spacing below a boundary can invalidate a symmetric
+distance test. Monotonicity of rounding on the entire interval then proves
+the claimed return subject to the execution model.
+
+\key{From a sampled design to a discrete optimum}
+The initial search tests \(a=n/2^q\) on a grid of 161 consecutive numerators
+centred at the nearest integer to \(2^qb\). Here \(q=22\) for \(\logr\)
+and \(q=23\) for \(\expr\). It minimizes the maximum sampled deviation
+from the longer polynomial in local binary64 ulps over 4,097 samples,
+including the excluded right endpoint for fitting only. Multiplying
+the maximum by 1.005, dividing by 8192, rounding up and adding two bins
+gives a trial radius. Replay decides whether the trial succeeds.
+
+Our second search uses the same grid but directly targets the risk rule.
+All numerators fit 21 bits. The product \(ax\) therefore needs at most
+45 significant bits, so both fast contraction choices give the same \(y\).
+For each \(n\) let
+\begin{equation}
+ R_n=\max_{i:\,M_i\le\Delta_i}\abs{B_i-32768}.
+\end{equation}
+A candidate can be discarded as soon as a risk forces a radius at least
+as large as the best known one. Search order affects cost, while the
+following check determines the strength of the result.
+
+\key{Lower bound}
+For every grid numerator, supply one input whose risk distance is at
+least \(r_*\). A separate unbounded-integer program reconstructs the
+coefficient, the fast path and the reference interval at that input.
+Together the 161 witnesses prove \(R_n\ge r_*\) for all \(n\).
+For the upper bound, match the selected numerator and radius to both
+decoded bodies and replay every input. This proves minimality of the
+symmetric radius within this grid under the stated risk rule. It does
+not minimize running time or the number of fallback calls across arbitrary
+polynomials. In particular a risk can still round correctly without repair.
+
+\begin{table}[h]
+\centering\small
+\caption{Guard designs. Counts are per build and agree for both endpoint
+contraction choices. Every selected return passed.}
+\label{tab:radius}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Target & Search & \(n\) & \(r\) & Cubic errors & Risks & Fallbacks\\
+\midrule
+\(\logr\) & Sampled & 1,398,048 & 346 & 18,603 & 36,985 & 89,425\\
+\(\logr\) & Minimum radius & 1,398,045 & 260 & 19,934 & 39,621 & 67,401\\
+\(\expr\) & Sampled & 1,398,120 & 45 & 3,252 & 6,503 & 11,785\\
+\(\expr\) & Minimum radius & 1,398,120 & 42 & 3,252 & 6,503 & 11,023\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\page
+\section{Where the extra work goes}
+Only \(0.8035\%\) of inputs for \(\logr\) and \(0.1314\%\) for \(\expr\)
+take the longer path under the minimum-radius designs. The first
+logarithmic block in Figure~\ref{fig:guard} explains why an error-only
+search can be wasteful. The largest error for the new coefficient
+is 3,189,576 binary64 ulps, rounded upward. A radius derived by dividing
+that bound by 8192 and taking the ceiling would be 390. The actual branch
+only needs 260. In fact the new coefficient adds 1,331 unguarded errors but
+removes 22,024 fallback calls relative to the sampled design. Midpoint
+positions matter as much as the magnitudes of the errors.
+
+\begin{figure}[h]
+\centering
+\input{profile.tex}
+\caption{Maximum error per block for the selected logarithmic cubic.
+One bin is 8,192 binary64 ulps at the local exponent. The horizontal rule
+marks the verified guard radius. The first block exceeds that value,
+yet every risk in the block is guarded.}
+\label{fig:guard}
+\end{figure}
+
+\key{A large error need not require repair}
+At \bits{38000000}, the minimum-radius log kernel has \(B=44592\).
+Its distance of 11,824 bins from the center easily covers the error.
+Conversely, at \bits{3827b675} the guard distance is exactly 260.
+The cubic rounds correctly there, but the conservative risk rule
+requires repair. The corresponding witness for \(\expr\) is
+\bits{38206308}, at distance 42. Lowering either radius by one, updating
+the guard instructions, graph and digest, and replaying the resulting
+certificate fails a numerical obligation. The minimum positive fast
+clearances, rounded down, are 8,360 and 505 binary64 ulps.
+
+\key{Two arithmetic controls}
+Using the Taylor cubic \(a=b\) everywhere gives 116,892 and 19,581 wrong
+results. A uniform radius obtained from its largest upward-rounded
+error would send 525,142 and 88,239 inputs to the longer path.
+The log radius of 2048 exceeds the grammar limit, so this comparison is
+arithmetic only. The always-evaluated fused quintic passed the same
+integer comparison. Its separate benchmark implementation has no
+instruction certificate.
+
+\page
+\section{Independent checks of the reference}
+\subsection{Directed elementary functions}
+For each input we computed a lower and an upper bound using MPFR
+\cite{mpfr,mpfrold}. With \(f(x)=\log(1+x)\) or \(\exp(x)-1\) and
+\(p\) bits of precision, the pair is
+\[
+ \left[
+  \fl_{\downarrow,p}(\fl_{\downarrow,p}(f(x))-x),\,
+  \fl_{\uparrow,p}(\fl_{\uparrow,p}(f(x))-x)
+ \right] .
+\]
+Here the inner operation is \texttt{log1p} or \texttt{expm1} on exact
+\(x\). MPFR 4.2.2 at 192 bits converted each endpoint directly to nearest
+binary32. MPFR 2.4.2 at 160 bits first rounded each endpoint outward to
+binary64 before the final nearest-even cast. Every endpoint pair resolved
+to a single result. Both versions produced identical 32 MiB streams per
+target. The runs used local LP64 library declarations, which must be
+trusted for this experiment. A normal build uses the installed headers.
+
+\subsection{A separate exact rational enclosure}
+An independent integer program avoids both the factor recurrence and
+floating-point arithmetic. Let \(H=8!\cdot 2^{342}\) and set
+\[
+  P=\sum_{k=2}^8 c_k\,2^{342-38k}m^k,\qquad
+  c_k=\begin{cases}8!(-1)^k/k&(\logr),\\ 8!/k!&(\expr).\end{cases}
+\]
+This polynomial approximates the magnitude. For either target the
+omitted tail is strictly smaller than \(x^9\) by alternating convergence
+or the bound \(x^9/(9!(1-x))\). Hence the magnitude lies between
+\((P-8!\cdot m^9)/H\) and \((P+8!\cdot m^9)/H\).
+
+Choose a candidate from the polynomial center. Write its magnitude as
+\(M2^{e-23}\) with \(2^{23}\le M<2^{24}\) and let \(V=H2^{e-23}\).
+Require strict containment of the scaled interval inside
+\[
+ \left(MV-\delta,\, MV+V/2\right),\qquad
+ \delta=\begin{cases}V/4 & M=2^{23},\\ V/2 & M>2^{23}.\end{cases}
+\]
+Each target has one power-of-two output. The smallest lower bounds on
+distance to a cell edge were \(2.70\cdot10^{-8}\) ulp at \bits{3844d544}
+and \(8.15\cdot10^{-8}\) ulp at \bits{380b6d67}, respectively.
+The independent output streams matched both MPFR versions byte for byte.
+
+\key{Cost of reference construction}
+On a heavily shared machine, four workers took 797 and 173 wall seconds
+for the two 192-bit runs, including compilation and assembly of the files.
+The corresponding 160-bit runs took 923 and 208 seconds. The single-process
+rational program took 775 wall seconds for both routines. Different
+versions, precisions and host contention preclude a speed ranking.
+
+\page
+\section{Compiler changes and selective replay}
+A checker process computes its own reference centers. Every call decodes
+the supplied bytes again. If the target is unchanged but the graph
+changes, it reuses all \(2^{23}\) centers and checks every arithmetic and
+branch obligation again. For identical graphs it can reuse all 32 blocks.
+No imported cache can authorize an answer. Process-local exchanges are
+exclusive and certificate inputs must be immutable.
+
+\begin{table}[h]
+\centering\small
+\caption{Results for the original generated source. Two routines and both
+contraction settings were tested in each row.}
+\begin{tabular}{@{}p{.39\linewidth}rp{.43\linewidth}@{}}
+\toprule
+Compilation & Bytes & Outcome\\
+\midrule
+Apple Clang 21, Apple M1 target & 140/156 & Identical to accepted native bodies\\
+LLVM 22.1 backend & 140/156 & Identical after assembly and linking\\
+Generic Arm scheduling & 140/156 & Rejected guard ordering\\
+Linux ELF, generic Arm & 140/156 & Rejected guard ordering\\
+Optimization disabled & 312 & Rejected extent\\
+Cold branch hint & 192/208 & Rejected branch or extent\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The backend experiment used Apple frontend IR with a Darwin stack-probe
+attribute removed, LLVM via llvmlite, and Apple's assembler and linker.
+It compares two backends with one frontend. Linux objects were
+cross-compiled only. In the generic CPU case a move of the guard constant
+precedes the recognized sequence. The 140-byte fused variant fails even
+when the digest is refreshed and length preserved. Rejection means
+the checker cannot support the transformation. It implies no numerical
+error in the rejected body.
+
+For the optimized source we requested all 16 contraction masks using
+explicit fused builtins with implicit contraction disabled. Each compiled
+body decoded to the requested mask. All 32 bodies passed integer replay
+and direct comparison against the reference streams, totaling
+268,435,456 calls. The fully fused builtin variant differs in bytes from
+the ordinary contracted build for each target. In both cases the old
+certificate fails and a freshly bound record reuses the entire graph.
+
+\input{timing.tex}
+
+\noindent Timing starts after launching the checker for the first four
+rows. Full regeneration also includes coefficient search, the witness
+pass, compilation, linking, entry readback and a fresh proof. Values are
+wall medians of five trials under contention. The split rows compare the
+same bytes. Only an unchanged graph avoids numerical replay.
+
+\page
+\section{Native results and performance}
+The host was an Apple M4 with ten cores, running macOS 27.2.1.
+Apple Clang 21.0.0 compiled the benchmark at \texttt{-O3} with implicit
+contraction off. Each locally built library had one exported function.
+The harness checked FPCR and compared bytes at the address obtained by
+symbol lookup with the certified bytes before invoking that same pointer.
+All eight ordinary builds agreed with the reference in 67,108,864 calls
+per run. The mixed-contraction experiment partly overlaps these builds.
+
+\begin{table}[h]
+\centering\small
+\caption{First run. Median thread CPU nanoseconds per indirect call.
+Errors count all \(\N\) inputs per routine. Identity times the harness.}
+\label{tab:perf}
+\input{throughput.tex}
+\end{table}
+
+Each trial used \(32\times65{,}536\) calls. We report the median of seven
+trials per method. Independent calls use a prefix of a multiplicative
+permutation. For the chain, the previous output bits and the loop index
+determine the next in-domain input. Chain time therefore includes argument
+construction, return conversion, dispatch and loop cost. We subtract
+nothing. Different methods can induce different chains. The CORE rows
+use the pinned binary32 sources \cite{mirror}. The Apple and CORE rows
+subtract \(x\) after the named library call. The atanh series is a separate
+implementation using \(u=x/(2+x)\) through \(u^9\), motivated by
+the R algorithm \cite{rmath}.
+
+The fused minimum-radius kernels achieved 477 and 498 million independent
+calls per thread CPU second. On repetition their independent and chain
+times were \(2.055/12.623\) and \(2.013/12.890\) ns. On the first run the
+always-quintic logarithm had higher independent throughput, while the
+guarded variants had shorter chains. The throughput ordering changed on
+repetition. The observations do not support a general speedup claim.
+
+\key{Host contention}
+Thread CPU time excludes time descheduled. The corresponding wall medians
+for the two fused minimum-radius kernels were \(49.642/168.497\) and
+\(13.521/137.003\) ns in the first run. On repetition they were
+\(14.906/242.107\) and \(49.775/260.846\) ns. CPU frequency, core
+placement and other workloads were uncontrolled. Both clocks are recorded in the artifact. A third
+run reproduced all error counts and recorded the input hashes before
+and after measurement. The first two runs predate that manifest.
+
+\page
+\section{Trust boundary and limitations}
+\key{From source to entry}
+The compiled body is checked on its own terms. Neither the generator's
+coefficient search nor correctness of the kernel's C translation, optimizer,
+assembler or linker is a premise for the arithmetic of accepted bytes.
+A new body must decode, satisfy the numerical obligations and match its
+own record. The proof gives no source equivalence guarantee. In particular
+it does not cover the effects of a loader, constructors, wrappers, trampolines,
+dispatch code, or code beyond the checked return.
+
+The live experiment trusts the local build sufficiently to load its
+library. It trusts the operating system, symbol and extent identification,
+address readback, absence of replacement between verification and execution,
+the ABI, hardware semantics, caller and FP state. It also trusts the program
+that measures time and compares results. The offline checker never loads
+a supplied object as executable code. A digest identifies bytes but
+provides no authorship or provenance.
+
+\key{Which target changed the layout}
+For freestanding Linux ELF objects we also checked the sole function's
+symbol extent and excluded text relocations. Across two designs, two
+routines and three contraction settings (fast, on and off), all 12
+objects scheduled for Apple M1 passed. The four built with contraction
+set to on had fresh bytes and reusable graphs. All 12 generic variants
+were rejected. None of these ELF objects was executed on Linux.
+
+\key{What is checked independently}
+The series arguments, instruction decoding and semantics, Python runtime,
+integer replay source, its compiler and execution platform remain in the
+trusted base. The MPFR and rational experiments supply independent
+evidence. They are unnecessary for replay. Separate SMT queries
+\cite{z3} check the guard equivalence with 32-bit wraparound, the linear
+truncation budget conditional on the analytic bounds, and the rounding
+carry criterion for integer half-units \(1\le h\le 2^{99}\), magnitudes
+below \(2^{124}\), remainders in \([0,2h)\) and both parities.
+Each negated lemma was unsatisfiable and each weakened control admitted
+a counterexample. The carry query abstracts away the bit representation.
+A direct 128-bit formulation timed out. These are local checks and do
+not establish formal soundness of the verifier.
+
+\key{Adversarial replay}
+The suite exercises wrong modes and domains, missing blocks, duplicated
+keys, stale graphs, modified exit registers, calls, loads and changed branch
+destinations. Consistently rehashed but incorrect coefficients and guards
+reach numerical rejection. Tests also interleave requests and try mutable
+buffers and altered cached results. A rejected body may deserve support
+through a future grammar with its own validation.
+
+\key{Reproducing and extending the result}
+The frozen interface names both targets. The archived logarithmic inputs
+and checker hashes preserve the original contract. Before generating the
+optimized exponential bodies we also pinned the guard-witness description,
+checker and first optimized pair. A hash by itself cannot establish
+historical ordering. The portable offline targets are \file{make verify}
+and \file{make offline-change}. Live regeneration and comparison require
+the matching Darwin toolchain. Exhaustive work grows with the number
+of encodings. Extending the range or supporting another rounding mode
+requires a new mathematical contract. An optional integration patch
+has no confirmed upstream acceptance.
+
+\page
+\begingroup
+\small
+\begin{thebibliography}{99}
+\setlength{\itemsep}{5pt}
+\bibitem{maechler}
+M. M\"achler. \emph{log1pmx(), bd0(), stirlerr() --- Computing Poisson,
+Binomial, Gamma Probabilities in R}. DPQ vignette, 2026 edition.
+\href{https://cran.r-project.org/web/packages/DPQ/vignettes/log1pmx-etc.pdf}{CRAN document}.
+
+\bibitem{rmath}
+R Core Team. \emph{R mathematical library, pgamma.c}.
+\href{https://github.com/wch/r-source/blob/trunk/src/nmath/pgamma.c}{Source mirror},
+function \texttt{log1pmx}.
+
+\bibitem{core}
+CORE-MATH contributors. \emph{The CORE-MATH project}.
+\url{https://core-math.gitlabpages.inria.fr/}.
+
+\bibitem{mirror}
+CORE-MATH contributors. \emph{Binary32 log1p and expm1, and test instructions}.
+\href{https://github.com/lntue/core-math/tree/e0a3599597503f2af90311c82e2ca92dc06c789a}{Source mirror at revision \texttt{e0a359959750}}.
+
+\bibitem{rlibm}
+RLIBM contributors.
+\emph{The RLIBM Project}.
+\url{https://github.com/rutgers-apl/The-RLIBM-Project}.
+
+\bibitem{multiround}
+S. Park, J. Kim and S. Nagarakatte.
+RLibm-MultiRound: Correctly rounded math libraries without worrying about
+the application's rounding mode.
+\href{https://arxiv.org/abs/2504.07409}{arXiv:2504.07409}, 2025.
+
+\bibitem{gappa}
+F. de Dinechin, C. Q. Lauter and G. Melquiond.
+Certifying floating-point implementations using Gappa.
+\href{https://arxiv.org/abs/0801.0523}{arXiv:0801.0523}, 2008.
+
+\bibitem{flover}
+H. Becker, N. Zyuzin, R. Monat, E. Darulova, M. O. Myreen and A. Fox.
+A verified certificate checker for finite-precision error bounds in Coq
+and HOL4. \emph{FMCAD}, 2018.
+\href{https://doi.org/10.23919/FMCAD.2018.8603019}{doi:10.23919/FMCAD.2018.8603019}.
+
+\bibitem{floatlib}
+R. J. George, W. Adkisson and A. Anandkumar.
+FloatLib: Verified floating-point arithmetic and numerical computation in Lean.
+\href{https://arxiv.org/abs/2609.19352}{arXiv:2609.19352}, 2026.
+
+\bibitem{ziv}
+L. Y. Lee, S. Hwang and W. Lee.
+Ziv: A language for correctly rounded math libraries.
+\href{https://arxiv.org/abs/2611.30346}{arXiv:2611.30346}, 2026.
+
+\bibitem{compcert}
+X. Leroy and contributors. \emph{The CompCert verified compiler}.
+Commented Coq development. \url{https://compcert.org/doc/}.
+
+\bibitem{s2n}
+s2n-bignum contributors. \emph{Machine-code arithmetic and HOL Light proofs}.
+\url{https://github.com/awslabs/s2n-bignum}.
+
+\bibitem{abi}
+Arm. \emph{Procedure Call Standard for the Arm 64-bit Architecture}.
+\href{https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst}{AAPCS64}.
+
+\bibitem{arm}
+Arm. \emph{A64 Instruction Set for A-profile Architecture}.
+\href{https://developer.arm.com/documentation/ddi0602/latest/}{DDI 0602}.
+
+\bibitem{mpfr}
+The MPFR team. \emph{GNU MPFR 4.2.2}.
+\url{https://www.mpfr.org/mpfr-4.2.2/mpfr.html}.
+
+\bibitem{mpfrold}
+The MPFR team. \emph{GNU MPFR 2.4.2}.
+\url{https://www.mpfr.org/mpfr-2.4.2/mpfr.html}.
+
+\bibitem{z3}
+Z3 contributors. \emph{Z3 Guide, Bitvectors}.
+\url{https://microsoft.github.io/z3guide/docs/theories/Bitvectors/}.
+\end{thebibliography}
+\endgroup
+\end{document}

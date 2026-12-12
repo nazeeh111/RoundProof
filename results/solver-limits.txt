@@ -1,0 +1,6 @@
+The direct bit-vector query in lemmas/direct128.smt2 was tried before switching to the carry lemma.
+The original file was named lemmas/round.smt2. A split variant used standard input.
+Only the version and timeout diagnostics are reproduced below. Neither run supplies proof.
+Z3 version 4.15.5 - 64 bit
+subprocess.TimeoutExpired: Command '['z3', '-smt2', PosixPath('lemmas/round.smt2')]' timed out after 300 seconds
+subprocess.TimeoutExpired: Command '['z3', '-smt2', '-in']' timed out after 600 seconds

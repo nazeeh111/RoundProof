@@ -1,0 +1,5 @@
+log1pmx resolved 8388608 power-of-two outputs 1 min margin floor in 2^-72 ulps 127531113043756 at 3844d544 9b091d2f5cfc0081d3275766f2dce683454c9d568127ce2fce8dd607f9161eaa
+expm1mx resolved 8388608 power-of-two outputs 1 min margin floor in 2^-72 ulps 384981149415864 at 380b6d67 001208119a49d54faa4fcbe7563baaba0062f7f9c84c3f32ad4740b9bd87a48f
+real 774.67
+user 40.83
+sys 1.02

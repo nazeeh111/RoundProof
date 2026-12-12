@@ -14,7 +14,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify frozen inputs and replay each certificate
-        run: make -B CXX=${{ matrix.compiler }} freeze verify
+        run: make -B CXX=${{ matrix.compiler }} freeze verify offline-change
       - name: Exercise the midpoint example
         run: |
           make demo | tee trace.txt

@@ -1,0 +1,18 @@
+c++ -O3 -std=c++17 -Wall -Wextra -Wno-unused-function tune.cpp -o work/tune
+python3 build.py log1pmx
+log1pmx-fast 140 [1, 15, 346, 4599676190356144128, 4599676419421066581, 13821547256400052224, 4596373779694328218] [89425, 18603, 36985] none
+log1pmx-off 156 [1, 0, 346, 4599676190356144128, 4599676419421066581, 13821547256400052224, 4596373779694328218] [89425, 18603, 36985] enclosures
+python3 build.py expm1mx
+expm1mx-fast 140 [0, 15, 45, 4595172899966418944, 4595172819793696085, 4586165620538955093, 4575957461383581969] [11785, 3252, 6503] none
+expm1mx-off 156 [0, 0, 45, 4595172899966418944, 4595172819793696085, 4586165620538955093, 4575957461383581969] [11785, 3252, 6503] enclosures
+python3 optimize.py generate log1pmx work/regenerated/tight
+log1pmx fast bytes 140 fallbacks 67401 reuse none
+log1pmx off bytes 156 fallbacks 67401 reuse enclosures
+PASS log1pmx fast radius 260 161 witnesses and RP1 graph
+PASS log1pmx off radius 260 161 witnesses and RP1 graph
+python3 optimize.py generate expm1mx work/regenerated/tight
+expm1mx fast bytes 140 fallbacks 11023 reuse none
+expm1mx off bytes 156 fallbacks 11023 reuse enclosures
+PASS expm1mx fast radius 42 161 witnesses and RP1 graph
+PASS expm1mx off radius 42 161 witnesses and RP1 graph
+diff -r proofs work/regenerated

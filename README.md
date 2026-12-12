@@ -1,16 +1,63 @@
 # RoundProof
 
-**Does this machine code round correctly?** RoundProof generates small
-floating-point kernels and checks their final AArch64 instructions. You can
-replay the proof on another CPU without executing the kernel.
+**Check the instructions that round the answer.** RoundProof generates
+short binary32 residual kernels, reads back their AArch64 entry bytes,
+and certifies every return in one input binade. A standalone checker
+reconstructs the arithmetic and branch directly from those bytes.
 
-[Technical paper](PAPER.md) · [Frozen RP1 format](FORMAT.md) · [Machine code and certificates](proofs/)
+[Technical paper](output/pdf/kernel-certificates.pdf) · [arXiv source](output/pdf/arxiv-source.tar.gz) · [Proofs](proofs/tight/) · [CORE-MATH patch](PATCH.md)
 
-## See a one-bit error
+## Scope
 
-From the project root, run `make demo` with Python 3.10+, Make and a GCC
-or Clang C++17 compiler supporting 128-bit integers. The checker first
-verifies the entire input range, then the example traces one input.
+**Only binary32 inputs 2⁻¹⁵ ≤ x < 2⁻¹⁴, nearest-even, FPCR zero.**
+The caller must check the range before calling. Both zeros, negative
+values, subnormals, the upper endpoint, other binades, infinities and
+NaNs are excluded. No claims cover other modes, flags or errno.
+Only the bits returned in s0 are certified.
+
+| Target | Mathematical value | Wrong if cubic alone | Fallback calls | Wrong after repair |
+|---|---|---:|---:|---:|
+| `log1pmx` | log(1+x) − x | 19,934 | 67,401 (0.8035%) | 0 / 8,388,608 |
+| `expm1mx` | exp(x) − 1 − x | 3,252 | 11,023 (0.1314%) | 0 / 8,388,608 |
+
+These are the minimum-radius designs. A cubic handles the usual case.
+If its low significand bits are too close to a rounding boundary, a
+quintic supplies two more terms. Arithmetic stays in binary64 until one
+binary32 conversion. A [separate witness check](GRID.md) proves the
+smallest admissible symmetric radius on the specified 161-point
+coefficient grid. Throughput depends on the caller and machine.
+
+## Verify without running a kernel
+
+Use Python 3.10+, Make, a SHA-256 capable `shasum`, and a Clang or GCC
+C++17 compiler with 128-bit integers. Allow about 300 MiB for a
+two-target session. Build the integer checker from reviewed source.
+
+```sh
+make -B freeze verify
+make offline-change
+make demo
+```
+
+Offline replay requires no network or numerical library. It covers
+eight primary records, supported alternative compiler layouts, stale
+and invalid records, and guards one bin too small. To check a single
+record, supply the intended target independently.
+
+```sh
+python3 check.py log1pmx proofs/tight/log1pmx-fast.bin proofs/tight/log1pmx-fast.json
+```
+
+A successful command exits zero. `make offline-change` regenerates the
+sampled certificates from the accepted instruction streams. It then
+requires rejection of **real compiler outputs with updated digests**.
+The generic Arm body is still 140 bytes, but a guard instruction moved.
+The unoptimized body is too long. The wrapper succeeds only when the
+standalone checker fails as expected.
+
+## Follow one bit
+
+`make demo` traces the original sampled log design after full replay.
 
 ```text
 PASS  log1pmx / fast / input 0x380005a4
@@ -20,80 +67,58 @@ Path        quintic fallback
 Return      0xb0000a9d
 ```
 
-Here the cubic lands on the wrong side of a binary32 rounding boundary.
-The guard catches it and adds two polynomial terms. Try
-`python3 example.py 387fffff --target expm1mx --mode off` to follow a
-point that stays on the short path.
+Try `python3 example.py 387fffff --target expm1mx --mode off` for a
+split, short-path example. The printed decimal is illustrative.
+[Integer replay](replay.cpp) encloses the mathematical result for every input.
 
-## What RP1 covers
+## Regenerate and measure
 
-**Only 2⁻¹⁵ ≤ x < 2⁻¹⁴, binary32, nearest with ties to even, FPCR zero.**
-The caller checks the range. The proof covers the bits returned in s0.
-It excludes flags, errno, other modes and all inputs outside that interval.
-
-| Function | Exact value | Fallback | Errors after fallback |
-|---|---|---:|---:|
-| `log1pmx` | log(1+x) − x | 1.0660% | 0 / 8,388,608 |
-| `expm1mx` | exp(x) − 1 − x | 0.1405% | 0 / 8,388,608 |
-
-Each row holds for both supplied builds. The [decoder](check.py) recovers
-the polynomial, contraction choices and branch condition from the bytes.
-The [integer checker](replay.cpp) independently encloses each mathematical
-result and compares both endpoints with the decoded return. A compiler
-change can trigger a fresh proof or a rejection. The checker itself remains
-part of the [trusted base](PAPER.md#identity-and-trust-boundary).
-
-## Replay without executing a kernel
-
-Use Python 3.10+, make and a Clang or GCC C++17 compiler with 128-bit integers.
-Build the checker from reviewed source in a clean directory. Allow about
-300 MiB for two targets. No network, numerical libraries or generator required.
+Use Apple Silicon and the matching Xcode toolchain for live tests.
+The published builds used Apple Clang 21.0.0 on macOS 27.2.1.
+Load only trusted local builds. Run targets sequentially in a clean tree.
 
 ```sh
-make -B verify
-python3 check.py log1pmx proofs/log1pmx-fast.bin proofs/log1pmx-fast.json
-make freeze
+make regenerate   # regenerate both designs into work/ and compare all files
+make change       # compile, reissue a record and require two actual rejections
+make native       # verify pointers from newly linked single-entry libraries
+make oracles      # MPFR 3+, development headers, pkg-config
+make record       # replay, measure, and save CSVs and hashes under work/capture
+make mixed        # 16 contraction masks per target, every native return checked
+make timing       # five matched cold, changed, reused and full trials
 ```
 
-Expect four verified kernels and `PASS  34 negative tests`.
-Success requires exit status zero. A PASS binds only the supplied bytes and
-external target. Never load an untrusted dylib to obtain those bytes.
+Other experiments have separate prerequisites.
 
-## Regenerate and reproduce
+| Command | Result |
+|---|---|
+| `make cross` | Freestanding AArch64 Linux ELF tests with Clang's AArch64 backend. Object text only. |
+| `make matrix` | Darwin and ELF variations, including LLVM 22.1 via llvmlite 0.50.0. |
+| `make compare` | Integer comparisons of always-quintic and Taylor cubic alternatives. |
+| `make rational` | Independent exhaustive integer reference streams under `work/rational`. |
+| `make lemmas` | Three local SMT checks and their negative controls with Z3. |
+| `make evidence` | Reconcile evidence files, timing medians, input hashes and paper tables. |
+| `make paper` | Build the source archive and compile its extracted contents with pdfLaTeX or Tectonic. |
 
-On Apple Silicon with Xcode and a matching Clang installation, run from this directory.
+`CROSS_CC` and `Z3` may point to specific executables. `make bench` runs
+the benchmark without the additional manifest. [Experiment notes](PAPER.md)
+specify precision, controls, and claims. [Contribution instructions](CONTRIBUTING.md)
+describe how to evaluate a changed compiler.
 
-```sh
-make native                 # rebuild, check live pointers against saved proofs
-make compare                # integer analysis of two alternative polynomials
-make oracles                # MPFR development files and pkg-config required
-make bench                  # verifies oracle hashes, compares live bytes again
-make timing                 # five replay and regeneration trials
-make matrix                 # optional llvmlite with LLVM 22 and native asm parser
-```
+## What must be trusted
 
-The archived experiment used an LP64 MPFR 2.4.2 shared library and no headers.
-Only for that ABI, set MPFR_DIR to the directory containing libmpfr and libgmp
-before running make oracles. Use the default header-based build elsewhere.
-The benchmark consumes little-endian binary32 oracle streams. Their hashes
-are in results/oracles.sha256. Timing results depend on the host.
+The [RP1 contract](FORMAT.md) fixes the targets, ABI, rounding semantics,
+instruction grammar and block layout. The verifier always decodes anew.
+Different arithmetic reruns all execution checks. Only the same target's
+reference centers survive such a change. Identical graphs reuse all 32
+blocks inside a process. Every new byte string still needs its own record.
 
-To generate one source, use `python3 generate.py log1pmx work/candidate.c`
-after creating work/. **make regenerate replaces proofs/** for both targets.
-Use a scratch copy when evaluating a compiler change. Review changes and
-rerun make native and make bench before adoption. A changed supported graph
-requires a new exhaustive replay. Unsupported instructions fail closed.
-The fixed negative fixtures target the included Clang layouts.
+Correctness depends on the enclosure argument, decoder, integer checker,
+their runtimes and compiler, and the stated machine model. Live use also
+trusts loading, symbol identity, byte readback, stable code and FP state.
+No source translation step has to preserve the intended arithmetic inside
+an accepted body. Execution outside that extent is beyond the guarantee.
+The checker has no machine-checked soundness proof.
 
-Read [the paper](PAPER.md) for the audit, proof, measurements and trust
-boundary, and [RP1](FORMAT.md) for the frozen interface. The reference
-implementation is MIT licensed. CORE-MATH source files retain their own notices.
-
-## Evidence and contributions
-
-- [Measurements](results/bench.csv) and [repeat run](results/bench-repeat.csv)
-- [Compiler matrix](results/matrix.txt) and [proof reuse](results/timing.txt)
-- [Independent MPFR run](results/mpfr.txt) and [adversarial fixtures](negative.py)
-- [Proposed CORE-MATH patch](PATCH.md) and [contributor guide](CONTRIBUTING.md)
-
-The CORE-MATH patch is an opt-in proposal. It has no confirmed upstream acceptance.
+The original code is MIT licensed. [Vendored CORE-MATH files](vendor/)
+retain their own notices. The patch is a local proposal with no confirmed
+upstream acceptance.

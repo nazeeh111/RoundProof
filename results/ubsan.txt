@@ -1,0 +1,8 @@
+PASS proofs/log1pmx-fast.bin reuse none seconds 25.753922
+PASS proofs/log1pmx-off.bin reuse enclosures seconds 14.639706
+PASS proofs/expm1mx-fast.bin reuse none seconds 56.525636
+PASS proofs/expm1mx-off.bin reuse enclosures seconds 18.560134
+PASS proofs/tight/log1pmx-fast.bin reuse none seconds 33.085478
+PASS proofs/tight/log1pmx-off.bin reuse enclosures seconds 17.960951
+PASS proofs/tight/expm1mx-fast.bin reuse none seconds 31.826213
+PASS proofs/tight/expm1mx-off.bin reuse enclosures seconds 25.822609

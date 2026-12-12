@@ -37,25 +37,27 @@ static float full_e(float u){
     return x*x*fma(x,fma(x,fma(x,1./120,1./24),1./6),.5);
 }
 static void check(int ok){if(!ok){fprintf(stderr,"benchmark precondition failed\n");exit(1);}}
-static fn load(const char *name,const char *mode){
+static size_t bytes;
+static fn load(const char *name,const char *mode,const char *prefix){
     char path[256],sym[128];
-    snprintf(path,sizeof path,"work/%s-%s.dylib",name,mode);
+    snprintf(path,sizeof path,"work/%s%s-%s.dylib",prefix,name,mode);
     void *h=dlopen(path,RTLD_LOCAL|RTLD_NOW);
     check(h!=NULL);
     snprintf(sym,sizeof sym,"rp_%s",name);
     fn f=(fn)dlsym(h,sym);
-    snprintf(path,sizeof path,"proofs/%s-%s.bin",name,mode);
+    snprintf(path,sizeof path,"proofs/%s%s-%s.bin",prefix,name,mode);
     FILE *file=fopen(path,"rb");
     check(file && f);
     unsigned char buf[193];
     size_t n=fread(buf,1,sizeof buf,file);
     check(feof(file) && n>=100 && n<=192 && !memcmp((const void*)f,buf,n));
+    bytes=n;
     fclose(file);
     return f;
 }
-static double now(void){
+static double now(clockid_t clock){
     struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC,&t);
+    check(clock_gettime(clock,&t)==0);
     return 1e9*t.tv_sec+t.tv_nsec;
 }
 static int compare(const void *a,const void *b){
@@ -68,6 +70,9 @@ static double median(double *a){
 }
 __attribute__((noinline))
 static void run(const char *target,const char *label,fn f,int must){
+    uint64_t state;
+    __asm__ volatile("mrs %0, fpcr":"=r"(state));
+    check(state==0);
     unsigned bad=0,first=0;
     if(f!=identity){
         for(unsigned i=0;i<N;i++){
@@ -78,30 +83,38 @@ static void run(const char *target,const char *label,fn f,int must){
         }
         check(!must || !bad);
     }
-    double a[TRIALS],b[TRIALS];
+    double a[TRIALS],b[TRIALS],ca[TRIALS],cb[TRIALS];
     for(int t=0;t<TRIALS;t++){
-        double start=now();
+        double start=now(CLOCK_MONOTONIC);
+        double cpu=now(CLOCK_THREAD_CPUTIME_ID);
         for(int r=0;r<REPS;r++)
             for(int i=0;i<K;i++)out[i]=f(input[i]);
-        a[t]=now()-start;
+        ca[t]=now(CLOCK_THREAD_CPUTIME_ID)-cpu;
+        a[t]=now(CLOCK_MONOTONIC)-start;
         sink=out[t];
         unsigned u=12345;
-        start=now();
+        start=now(CLOCK_MONOTONIC);
+        cpu=now(CLOCK_THREAD_CPUTIME_ID);
         for(int i=0;i<K*REPS;i++){
             float y=f(asf(0x38000000+(u&0x7fffff)));
             u=asu(y)*2654435761u+i;
         }
-        b[t]=now()-start;
+        cb[t]=now(CLOCK_THREAD_CPUTIME_ID)-cpu;
+        b[t]=now(CLOCK_MONOTONIC)-start;
         sink=asf(u);
+        fprintf(stderr,"%s,%s,%d,%.0f,%.0f,%.0f,%.0f\n",target,label,t,a[t],b[t],ca[t],cb[t]);
     }
-    printf("%s,%s,%u,%08x,%.3f,%.3f\n",target,label,bad,first,median(a),median(b));
+    printf("%s,%s,%u,%08x,%.3f,%.3f,%.3f,%.3f,%zu\n",target,label,bad,first,
+           median(a),median(b),median(ca),median(cb),must?bytes:0);
+    fflush(stdout);
 }
 int main(void){
     uint64_t state;
     __asm__ volatile("mrs %0, fpcr":"=r"(state));
     check(state==0);
     for(unsigned i=0;i<K;i++)input[i]=asf(0x38000000+((i*2654435761u)&0x7fffff));
-    puts("target,method,errors,first_bad_bits,ns_independent,ns_chain");
+    puts("target,method,errors,first_bad_bits,ns_independent,ns_chain,cpu_independent,cpu_chain,certified_bytes");
+    fprintf(stderr,"target,method,trial,wall_independent_ns,wall_chain_ns,cpu_independent_ns,cpu_chain_ns\n");
     for(int l=1;l>=0;l--){
         const char *name=l?"log1pmx":"expm1mx";
         char path[128];
@@ -110,8 +123,10 @@ int main(void){
         check(f && fread(ref,4,N,f)==N && fgetc(f)==EOF);
         fclose(f);
         run(name,"control",identity,0);
-        run(name,"RP-fast",load(name,"fast"),1);
-        run(name,"RP-off",load(name,"off"),1);
+        run(name,"RP-fast",load(name,"fast",""),1);
+        run(name,"RP-off",load(name,"off",""),1);
+        run(name,"tight-fast",load(name,"fast","tight/"),1);
+        run(name,"tight-off",load(name,"off","tight/"),1);
         run(name,"always-quintic",l?full_l:full_e,0);
         run(name,"Apple-f32",l?l32:e32,0);
         run(name,"Apple-f64",l?l64:e64,0);

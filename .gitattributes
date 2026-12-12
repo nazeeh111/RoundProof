@@ -4,3 +4,7 @@
 vendor/*.c linguist-vendored
 proofs/*.c linguist-generated
 results/frozen/* linguist-generated
+*.pdf binary
+*.gz binary
+fixtures/*.bin binary
+proofs/tight/*.c linguist-generated

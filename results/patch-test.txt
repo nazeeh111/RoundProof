@@ -1,3 +1,4 @@
+PASS  forward application and exact staged tree
 sed 's|  check.py$|  results/frozen/check.py|' results/freeze.sha256 | shasum -c -
 FORMAT.md: OK
 results/frozen/check.py: OK
@@ -8,16 +9,28 @@ proofs/log1pmx-fast.json: OK
 proofs/log1pmx-off.bin: OK
 proofs/log1pmx-off.json: OK
 proofs/log1pmx.c: OK
+shasum -c results/grid-freeze.sha256
+FORMAT.md: OK
+GRID.md: OK
+check_grid.py: OK
+optimize.py: OK
+tune.cpp: OK
+proofs/tight/log1pmx-fast.bin: OK
+proofs/tight/log1pmx-fast.json: OK
+proofs/tight/log1pmx-off.bin: OK
+proofs/tight/log1pmx-off.json: OK
+proofs/tight/log1pmx.c: OK
+proofs/tight/log1pmx.grid: OK
 mkdir -p work
 c++ -O3 -std=c++17 -Wall -Wextra replay.cpp -o work/replay
 python3 check.py log1pmx proofs/log1pmx-fast.bin proofs/log1pmx-fast.json \
 	 log1pmx proofs/log1pmx-off.bin proofs/log1pmx-off.json \
 	 expm1mx proofs/expm1mx-fast.bin proofs/expm1mx-fast.json \
 	 expm1mx proofs/expm1mx-off.bin proofs/expm1mx-off.json
-PASS proofs/log1pmx-fast.bin reuse none seconds 1.420291
-PASS proofs/log1pmx-off.bin reuse enclosures seconds 1.509226
-PASS proofs/expm1mx-fast.bin reuse none seconds 1.491769
-PASS proofs/expm1mx-off.bin reuse enclosures seconds 1.332062
+PASS proofs/log1pmx-fast.bin reuse none seconds 9.147913
+PASS proofs/log1pmx-off.bin reuse enclosures seconds 6.272904
+PASS proofs/expm1mx-fast.bin reuse none seconds 5.862436
+PASS proofs/expm1mx-off.bin reuse enclosures seconds 6.901057
 python3 negative.py
 PASS  rejected mutable-alias certificate mismatch
 PASS  rejected coverage certificate mismatch
@@ -54,9 +67,85 @@ PASS  rejected bad-source 4
 PASS  rejected radius-zero numerical obligation
 PASS  rejected slow-coefficient numerical obligation
 PASS  34 negative tests
-python3 livecheck.py
+python3 session_test.py
+PASS  rejected immutable bytes and target required
+PASS  rejected immutable certificate required
+PASS  rejected session busy
+PASS  rejected session busy
+PASS  rejected certificate mismatch
+PASS  rejected certificate mismatch
+PASS  rejected certificate mismatch
+PASS  rebound compiler variant log1pmx all 32 blocks reused
+PASS  rejected certificate mismatch
+PASS  rebound compiler variant expm1mx all 32 blocks reused
+PASS  rejected inactive session
+PASS  session exclusivity, response binding and byte-sensitive reuse
+python3 check_grid.py
+PASS log1pmx fast radius 260 161 witnesses and RP1 none
+PASS log1pmx off radius 260 161 witnesses and RP1 enclosures
+PASS expm1mx fast radius 42 161 witnesses and RP1 none
+PASS expm1mx off radius 42 161 witnesses and RP1 enclosures
+python3 grid_test.py
+PASS  rejected log1pmx omission incomplete grid
+PASS  rejected log1pmx outside witness outside domain
+PASS  rejected log1pmx false witness witness has positive clearance
+PASS  rejected log1pmx inflated insufficient lower bound at numerator 1398045
+PASS  rejected log1pmx radius 259 numerical obligation
+PASS  rejected expm1mx omission incomplete grid
+PASS  rejected expm1mx outside witness outside domain
+PASS  rejected expm1mx false witness witness has positive clearance
+PASS  rejected expm1mx inflated insufficient lower bound at numerator 1398081
+PASS  rejected expm1mx radius 41 numerical obligation
+python3 change.py --offline
+log1pmx original 140 49b98ca30177ba24da51b235c4bbe8f0be572291d625500f43f63e79a03e9a0d 0 PASS work/change/log1pmx-original.bin reuse none seconds 24.940532
+log1pmx armv8 140 5836a52b77f5b90f98670df47d11f96aa3c31a848d5bd3311301456658bb35fe 1 REJECT unsupported instruction graph
+log1pmx O0 312 536758a6eb95c734a8fa6d9f3a296904cb37ac2f385d1ef35f6f41906e95e1c5 1 REJECT extent
+expm1mx original 140 311e692143d4b3c3e581534e128bd5c48087c1d4c492ada44498c251a9dc6c66 0 PASS work/change/expm1mx-original.bin reuse none seconds 26.474904
+expm1mx armv8 140 d4e7e372cb1b3f1a033bcea4012fc3bf276d36ba6c05dd72fffa897453d3b401 1 REJECT unsupported instruction graph
+expm1mx O0 312 813957011a5a080e62ff3caf9f01cab1ff9b9ab6f1f12ea5f9a7a66fbff60d07 1 REJECT extent
+python3 example.py
+PASS  log1pmx / fast / input 0x380005a4
+Cubic       0xb0000a9e
+Guard       32785 in [32422, 33114] = True
+Path        quintic fallback
+Return      0xb0000a9d
+Reference   -4.6581213873130420169214e-10
 PASS loaded log1pmx-fast none
 PASS loaded log1pmx-off enclosures
 PASS loaded expm1mx-fast none
 PASS loaded expm1mx-off enclosures
-Forward application, native checks, benchmark link and reverse check passed.
+PASS loaded tight log1pmx-fast none
+PASS loaded tight log1pmx-off enclosures
+PASS loaded tight expm1mx-fast none
+PASS loaded tight expm1mx-off enclosures
+log1pmx original 140 49b98ca30177ba24da51b235c4bbe8f0be572291d625500f43f63e79a03e9a0d 0 PASS work/change/log1pmx-original.bin reuse none seconds 26.21456
+log1pmx armv8 140 5836a52b77f5b90f98670df47d11f96aa3c31a848d5bd3311301456658bb35fe 1 REJECT unsupported instruction graph
+log1pmx O0 312 536758a6eb95c734a8fa6d9f3a296904cb37ac2f385d1ef35f6f41906e95e1c5 1 REJECT extent
+expm1mx original 140 311e692143d4b3c3e581534e128bd5c48087c1d4c492ada44498c251a9dc6c66 0 PASS work/change/expm1mx-original.bin reuse none seconds 30.208845
+expm1mx armv8 140 d4e7e372cb1b3f1a033bcea4012fc3bf276d36ba6c05dd72fffa897453d3b401 1 REJECT unsupported instruction graph
+expm1mx O0 312 813957011a5a080e62ff3caf9f01cab1ff9b9ab6f1f12ea5f9a7a66fbff60d07 1 REJECT extent
+PASS  native checks and benchmark link
+work/expm1mx.oracle: OK
+work/log1pmx.oracle: OK
+target,method,errors,first_bad_bits,ns_independent,ns_chain,cpu_independent,cpu_chain,certified_bytes
+log1pmx,control,0,00000000,3.421,311.454,1.511,6.101,0
+log1pmx,RP-fast,0,00000000,135.638,597.455,2.271,13.565,140
+log1pmx,RP-off,0,00000000,81.728,498.195,2.347,14.794,156
+log1pmx,tight-fast,0,00000000,79.443,632.517,2.371,13.370,140
+log1pmx,tight-off,0,00000000,87.272,543.715,2.489,15.077,156
+log1pmx,always-quintic,0,00000000,102.740,755.403,2.432,17.938,0
+log1pmx,Apple-f32,8388399,38000000,254.866,937.997,6.590,26.620,0
+log1pmx,Apple-f64,353,3800181b,255.201,1126.899,10.344,34.903,0
+log1pmx,CORE-f32,8388399,38000000,295.186,801.109,7.495,23.525,0
+log1pmx,atanh-series,0,00000000,158.225,1103.696,4.872,33.375,0
+expm1mx,control,0,00000000,8.642,192.139,1.605,5.763,0
+expm1mx,RP-fast,0,00000000,32.836,499.213,2.106,12.747,140
+expm1mx,RP-off,0,00000000,4.018,573.041,2.191,14.569,156
+expm1mx,tight-fast,0,00000000,30.215,523.114,2.184,13.654,140
+expm1mx,tight-off,0,00000000,30.072,410.403,2.199,14.442,156
+expm1mx,always-quintic,0,00000000,83.508,517.215,2.415,16.945,0
+expm1mx,Apple-f32,8388399,38000000,155.884,487.677,4.925,16.110,0
+expm1mx,Apple-f64,349,38000423,225.101,740.990,5.843,22.625,0
+expm1mx,CORE-f32,8388399,38000000,262.681,1208.453,6.447,25.551,0
+PASS  in-tree benchmark and native result comparisons
+PASS  reverse applicability

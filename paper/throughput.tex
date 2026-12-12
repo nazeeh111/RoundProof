@@ -1,0 +1,15 @@
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+ & \multicolumn{3}{c}{Logarithmic residual} & \multicolumn{3}{c}{Exponential residual}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Method & Indep. & Chain & Errors & Indep. & Chain & Errors\\\midrule
+Identity & 1.331 & 5.144 & --- & 1.513 & 5.245 & ---\\
+Sampled, fused & 2.134 & 11.744 & 0 & 1.918 & 11.563 & 0\\
+Sampled, split & 2.051 & 12.948 & 0 & 2.057 & 13.528 & 0\\
+Minimum, fused & 2.097 & 12.563 & 0 & 2.008 & 12.799 & 0\\
+Minimum, split & 2.268 & 13.943 & 0 & 1.943 & 13.128 & 0\\
+Always quintic & 2.057 & 15.474 & 0 & 2.125 & 15.190 & 0\\
+Apple binary32 & 5.299 & 22.175 & 8,388,399 & 4.321 & 13.928 & 8,388,399\\
+Apple binary64 & 9.271 & 32.518 & 353 & 5.255 & 22.098 & 349\\
+CORE binary32 & 5.880 & 20.331 & 8,388,399 & 5.262 & 22.447 & 8,388,399\\
+Atanh series & 3.966 & 31.690 & 0 & --- & --- & ---\\
+\bottomrule\end{tabular}
