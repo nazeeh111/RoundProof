@@ -1,0 +1,32 @@
+Apple clang version 21.0.0 (clang-2100.4.1.1)
+Target: arm64-apple-darwin27.2.0
+Thread model: posix
+InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+log1pmx fast apple-m1 140 49b98ca30177ba24da51b235c4bbe8f0be572291d625500f43f63e79a03e9a0d PASS none identical
+log1pmx fast armv8 140 5836a52b77f5b90f98670df47d11f96aa3c31a848d5bd3311301456658bb35fe REJECT unsupported instruction graph
+LLVM (22, 1, 0)
+log1pmx fast llvm22 140 49b98ca30177ba24da51b235c4bbe8f0be572291d625500f43f63e79a03e9a0d PASS graph identical
+log1pmx fast O0 312 536758a6eb95c734a8fa6d9f3a296904cb37ac2f385d1ef35f6f41906e95e1c5 REJECT extent
+log1pmx fast outlined 192 3ffe9b7d07f031aaa0f900dd1cee5173f16ad6fff96214b7b651237f2822ac8d REJECT branch
+log1pmx fast AArch64 Linux ELF text only 140 5836a52b77f5b90f98670df47d11f96aa3c31a848d5bd3311301456658bb35fe REJECT unsupported instruction graph
+log1pmx off apple-m1 156 7dffd279ac908e5b13bc2cb94dea247a69b291fe6a9cef3d85302bd4241b7d52 PASS enclosures identical
+log1pmx off armv8 156 fe3331957dd6f8002ed52602d02f38c4681f7ce3d9180cbf2064d04cb748efbb REJECT unsupported instruction graph
+LLVM (22, 1, 0)
+log1pmx off llvm22 156 7dffd279ac908e5b13bc2cb94dea247a69b291fe6a9cef3d85302bd4241b7d52 PASS graph identical
+log1pmx off O0 312 536758a6eb95c734a8fa6d9f3a296904cb37ac2f385d1ef35f6f41906e95e1c5 REJECT extent
+log1pmx off outlined 208 60abda47ac9822af7395ea45b00b6c846a6d6b3c9ceafc0dfa694c081b1b2ce3 REJECT extent
+log1pmx off AArch64 Linux ELF text only 156 fe3331957dd6f8002ed52602d02f38c4681f7ce3d9180cbf2064d04cb748efbb REJECT unsupported instruction graph
+expm1mx fast apple-m1 140 311e692143d4b3c3e581534e128bd5c48087c1d4c492ada44498c251a9dc6c66 PASS none identical
+expm1mx fast armv8 140 d4e7e372cb1b3f1a033bcea4012fc3bf276d36ba6c05dd72fffa897453d3b401 REJECT unsupported instruction graph
+LLVM (22, 1, 0)
+expm1mx fast llvm22 140 311e692143d4b3c3e581534e128bd5c48087c1d4c492ada44498c251a9dc6c66 PASS graph identical
+expm1mx fast O0 312 813957011a5a080e62ff3caf9f01cab1ff9b9ab6f1f12ea5f9a7a66fbff60d07 REJECT extent
+expm1mx fast outlined 192 6886d61464e2fe63e0db25b64304e03e48dcd174a14f52aa93340503d7a621c7 REJECT branch
+expm1mx fast AArch64 Linux ELF text only 140 d4e7e372cb1b3f1a033bcea4012fc3bf276d36ba6c05dd72fffa897453d3b401 REJECT unsupported instruction graph
+expm1mx off apple-m1 156 a3fe6f4487b80f65393345061f5055bbb627e0932bbc03ba126e94094f60b95b PASS enclosures identical
+expm1mx off armv8 156 3c74e8332c349f68f952180fc3f9faf35fee2d73be2c59debaea7645ca801aed REJECT unsupported instruction graph
+LLVM (22, 1, 0)
+expm1mx off llvm22 156 a3fe6f4487b80f65393345061f5055bbb627e0932bbc03ba126e94094f60b95b PASS graph identical
+expm1mx off O0 312 813957011a5a080e62ff3caf9f01cab1ff9b9ab6f1f12ea5f9a7a66fbff60d07 REJECT extent
+expm1mx off outlined 208 86120cff5ca005ec09e8ad450660ca452033f1fb8977bba42af6c3ada400f4b6 REJECT extent
+expm1mx off AArch64 Linux ELF text only 156 3c74e8332c349f68f952180fc3f9faf35fee2d73be2c59debaea7645ca801aed REJECT unsupported instruction graph

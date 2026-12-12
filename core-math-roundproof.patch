@@ -1,0 +1,1935 @@
+diff --git a/README.md b/README.md
+index 238abe7db16b5faae228d68d7e3b4ae40d2e5553..f131635660d1a6d67a3e4cb3d5d66657c9a38032 100644
+--- a/README.md
++++ b/README.md
+@@ -150,3 +150,10 @@ precision (on Linux it is set to double-extended by default).
+ There might be some contradictions between correct rounding and some optional
+ requirements of the POSIX standard. In such a case, CORE-MATH chooses to
+ return the correctly rounded result.
++
++## Experimental certificate replay
++
++[RoundProof](support/roundproof/README.md) checks machine code for two
++small-argument residuals on a single binary32 binade. Run
++`make -C support/roundproof verify` for offline replay. No public API or
++default build uses these partial routines.
+diff --git a/support/roundproof/.gitignore b/support/roundproof/.gitignore
+new file mode 100644
+index 0000000000000000000000000000000000000000..0188cccd9bce7740511b408069abe1019405f3be
+--- /dev/null
++++ b/support/roundproof/.gitignore
+@@ -0,0 +1,6 @@
++/work/
++__pycache__/
++.stackplus-review/
++.DS_Store
++
++/RoundProof-*.zip
+diff --git a/support/roundproof/CONTRIBUTING.md b/support/roundproof/CONTRIBUTING.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..b78a3ab0e7c610f516d40e840a4560880a3fa22c
+--- /dev/null
++++ b/support/roundproof/CONTRIBUTING.md
+@@ -0,0 +1,22 @@
++# Contributing to RoundProof
++
++Start with `make -B freeze verify demo`. The archived instruction streams
++are data files. You can review and replay them on a non-Arm host.
++Only load binaries you built yourself from reviewed code.
++
++A change to the checker should explain which instruction sequence or
++arithmetic obligation it affects. Include a reproducer, the expected
++acceptance or rejection, and a regression test. For a new code layout,
++include the bytes, disassembly, compiler version, flags and target.
++Avoid silently widening the accepted instruction grammar. Changes to the
++domain or proof semantics belong in a new format version.
++
++For a suspected numerical error, report the routine, input bits, rounding
++mode, expected and observed output bits, and the certificate and code hashes.
++Please include a minimal reproduction in a GitHub issue. For a compiler
++regression, include the first rejected build and the last accepted build.
++
++Run `make native` on a matching Darwin arm64 host to compare actual entry
++bytes. Rebuild the independent enclosures with `make oracles`, then run
++`make bench`. Report timing variation and hardware alongside any performance
++claim. A faster implementation must pass the same numerical checks.
+diff --git a/support/roundproof/FORMAT.md b/support/roundproof/FORMAT.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..d29be29d87fc9f2ab2ac6cf9549f42ea678d90f5
+--- /dev/null
++++ b/support/roundproof/FORMAT.md
+@@ -0,0 +1,37 @@
++# RoundProof RP1 • frozen interface
++
++The verifier takes an external target, raw little-endian AArch64 bytes starting
++at the actual entry PC, and a certificate. The only accepted certificate is the
++ASCII serialization of the regenerated object (sorted keys, decimal integers,
++compact JSON, one LF). No extensibility, embedded code, pointers or cache imports.
++
++* format RP1, abi A64-LE-RN. Scalar float in s0 and out s0, AAPCS64
++  caller-clobbered scratch only, RN ties even, FPCR zero, traps disabled.
++* target log1pmx = log(1+x)-x or expm1mx = exp(x)-1-x. External name must match.
++* lo 38000000 inclusive, end 38800000 exclusive, binary32 encodings in hex.
++* sha256 lowercase, over the entire instruction extent ending with RET x30.
++* graph [logcase, flags, radius, a, b, d, e]. Constants are unsigned binary64
++  encodings. Use h=-1/2 for logcase=1, +1/2 otherwise. For x widened from input,
++  z=x*x, y=z*(h+x*a), slow=z*(h+x*(b+x*(d+x*e))). All operations binary64.
++  The flags bits 0..3 select fused multiply-add for fast, innermost slow,
++  middle slow and outer slow respectively. Z products remain separate.
++  Use slow iff unsigned bits 13..28 inclusive of y are within radius of
++  32768 inclusive. Narrow exactly once to binary32. Radius in [0,2047].
++  Only the whitelist in check.py is supported including a direct HI branch
++  to shared conversion and return. No literal memory, calls or other edges.
++* blocks in increasing order, 32 implicit consecutive ranges of 262144 inputs.
++  Each [slow count, incorrect unguarded count, risk count, max error ceiling,
++  min fast clearance floor]. Error is the furthest distance from y to either
++  endpoint of the Q76 factor interval multiplied by z. Clearance subtracts
++  this error from distance to the binary32 midpoint in the current binade.
++  Risk means nonpositive clearance, even if unguarded rounding happens to work.
++  Last two fields use binary64 ulps of y. Sentinel for empty fast set is 2^64-1.
++  Q76 center starts at h and accumulates magnitudes from k=3 to 7, each
++  truncated from the previous magnitude times x times (k-1)/k for log or
++  x/k for exp, alternating (+ at k=3) for log. Enlarge by 16 units each way.
++  Both endpoints must have the same nearest binary32 and each decoded return
++  must give it. Every risk must take the slow branch.
++
++Replay is exhaustive. A process may reuse its own verified blocks for an
++identical graph and its own centers for the same target, always decoding raw
++bytes anew. No compiler identity or producer assertions have proof authority.
+diff --git a/support/roundproof/LICENSE b/support/roundproof/LICENSE
+new file mode 100644
+index 0000000000000000000000000000000000000000..a431fac64f6daed8ffb533e154f734dc5e80e9b2
+--- /dev/null
++++ b/support/roundproof/LICENSE
+@@ -0,0 +1,21 @@
++MIT License
++
++Copyright (c) 2026 RoundProof contributors
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
+diff --git a/support/roundproof/Makefile b/support/roundproof/Makefile
+new file mode 100644
+index 0000000000000000000000000000000000000000..6df0e79dfb4d7cea4b0daf67befcc9a38984e7b4
+--- /dev/null
++++ b/support/roundproof/Makefile
+@@ -0,0 +1,49 @@
++CXXFLAGS = -O3 -std=c++17 -Wall -Wextra
++CORE = ../../src/binary32/log1p/log1pf.c ../../src/binary32/expm1/expm1f.c
++.PHONY: verify native regenerate oracles bench matrix timing freeze
++verify: work/replay
++	python3 check.py log1pmx proofs/log1pmx-fast.bin proofs/log1pmx-fast.json \
++	 log1pmx proofs/log1pmx-off.bin proofs/log1pmx-off.json \
++	 expm1mx proofs/expm1mx-fast.bin proofs/expm1mx-fast.json \
++	 expm1mx proofs/expm1mx-off.bin proofs/expm1mx-off.json
++	python3 negative.py
++
++work/replay: replay.cpp
++	mkdir -p work
++	$(CXX) $(CXXFLAGS) $< -o $@
++
++native: verify
++	python3 livecheck.py
++
++regenerate: work/replay
++	python3 build.py log1pmx
++	python3 build.py expm1mx
++
++oracles:
++	sh oracle.sh log1pmx
++	sh oracle.sh expm1mx
++
++bench: native
++	shasum -c results/oracles.sha256
++	clang -Wall -O3 -ffp-contract=off bench.c $(CORE) -o work/bench
++	work/bench
++
++matrix: work/replay
++	python3 matrix.py matrix
++
++timing: work/replay
++	python3 matrix.py timing
++
++freeze:
++	sed 's|  check.py$$|  results/frozen/check.py|' results/freeze.sha256 | shasum -c -
++
++.PHONY: compare
++compare:
++	mkdir -p work
++	sed '/^int main/,$$d' replay.cpp > work/arithmetic.hpp
++	$(CXX) $(CXXFLAGS) compare.cpp -o work/compare
++	work/compare
++
++.PHONY: demo
++demo: work/replay
++	python3 example.py
+diff --git a/support/roundproof/PAPER.md b/support/roundproof/PAPER.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b11b1eebc066c99724a0def7a480bcababdb025
+--- /dev/null
++++ b/support/roundproof/PAPER.md
+@@ -0,0 +1,260 @@
++# RoundProof · Checking final AArch64 code for two cancellation residuals
++
++Technical report · 11 December 2026 · RP1
++
++## Result and scope
++
++We obtained the correctly rounded binary32 return value of log(1+x)−x and
++exp(x)−1−x at every binary32 x in [2⁻¹⁵, 2⁻¹⁴) under round-to-nearest,
++ties-to-even. We checked two instruction sequences for each function. A small
++decoder reconstructs the arithmetic and branch from the loaded code. An
++integer program proves each return by finite enumeration and rigorous
++series bounds. A separate directed MPFR run confirmed every native result.
++The checker itself has no machine-checked soundness proof.
++
++This is a residual for a caller that already knows the range. It excludes
++negative arguments, ±0, subnormals, other normal numbers including the
++upper endpoint, infinities, NaNs, all other rounding modes, exception
++behavior and errno. Calling the generated C directly does **no** range
++validation. The caller must supply identical binary32 bits in s0, FPCR zero
++throughout, untrapped scalar arithmetic and a valid return address. Only the
++returned low 32 bits of v0 are claimed. No fast-math, LTO or dispatch wrapper
++inherits a proof automatically.
++
++## Audit and choice of problem
++
++[CORE-MATH](https://core-math.gitlabpages.inria.fr/) lists binary32 log1p
++and expm1, including glibc integrations. Its [check procedure](https://github.com/lntue/core-math/blob/e0a3599597503f2af90311c82e2ca92dc06c789a/README.md)
++includes exhaustive single-argument testing. Returning a rounded log1p and
++then subtracting x loses information already discarded by the first return.
++At x = 2⁻¹⁵ the leading residual is of order 2⁻³¹. A binary32 rounding error
++on a value near x can span thousands of residual ulps.
++
++[The RLIBM Project](https://github.com/rutgers-apl/The-RLIBM-Project)
++uses rounding intervals and higher-precision round-to-odd targets.
++[RLibm-MultiRound](https://arxiv.org/abs/2504.07409) addresses dependence
++on the ambient mode through rounding-invariant outputs or input bounds.
++Here we fix the mode and decide if a short polynomial can be used on the
++current point. We found no directly comparable residual entry in those
++catalogues. No RLibm speed is imputed.
++
++The practical motivation is incomplete gamma and Poisson calculations.
++[Mächler's account](https://cran.r-project.org/web/packages/DPQ/vignettes/log1pmx-etc.pdf)
++and the [R implementation](https://github.com/wch/r-source/blob/trunk/src/nmath/pgamma.c)
++already address cancellation. The unresolved question in this audit was how
++to check correct rounding of a fast binary32 residual after compilation with
++reusable evidence for the code actually called. We make no global priority
++claim. One binade fixes the exponent, includes a change of output spacing
++and permits all 2²³ cases to be replayed cheaply.
++
++| Method | Evidence or guarantee | Relation to this work |
++|---|---|---|
++| [Gappa](https://arxiv.org/abs/0801.0523) | Interval propagation and proof generation for formal checking | Can bound a modeled expression. Mapping that expression to final bytes is an additional obligation. |
++| [FloVer](https://cakeml.org/fmcad18.pdf) | Verified certificate validators for roundoff and range analysis, with a CakeML route | A stronger foundation for the checker. A global roundoff bound by itself leaves midpoint cases. |
++| [FloatLib](https://github.com/lean-dojo/FloatLib) | Lean floating-point semantics and verified arithmetic | Broader formal foundation. RP1 pays for a much smaller, manually trusted decoder and verifier. |
++| [s2n-bignum](https://github.com/awslabs/s2n-bignum) | HOL Light proofs of machine-code arithmetic | A precedent for verification at the ISA level. RP1 models a narrow floating-point grammar directly. |
++| [MPFR](https://www.mpfr.org/mpfr-2.4.2/mpfr.html) | Directed evaluation of elementary functions | Measured independent exhaustive enclosure baseline below. |
++
++These are differences in what gets checked. We did not time Gappa, FloVer,
++FloatLib or HOL Light on this task and do not assert a speedup over them.
++
++## Search, guard and fallback
++
++Write z = x², h = −1/2 or +1/2, and let b,d,e be the binary64 Taylor
++coefficients of orders 3,4,5. The log coefficients are 1/3, −1/4, 1/5.
++The exp coefficients are 1/6, 1/24, 1/120. Compute y = z(h+ax) and
++conditionally replace it by z(h+x(b+x(d+xe))). The fallback adds terms at
++the same binary64 precision. The product z is exact because x has 24 bits.
++Four multiply-add sites independently admit fused or split rounding. The
++final product by z is separate. Narrow only once on return.
++
++The generator searches 161 dyadic values of a near b, spaced 2⁻²² for log
++and 2⁻²³ for exp. It minimizes the largest sampled deviation from the
++quintic in local binary64 ulps over 4,097 points. The chosen constants,
++0x1.5552p−2 and 0x1.55568p−3, fit two move-wide instructions. Add 0.5%
++and two guard bins to the estimated radius, rounding upward. This is a
++cost heuristic. Failure to establish even one required inequality rejects
++the whole candidate. There is no optimality theorem.
++
++A normal binary64 magnitude has 29 bits below the binary32 significand.
++A midpoint appears at residue 2²⁸ modulo 2²⁹. The branch keeps bits 13–28
++and takes the fallback if their unsigned distance from 32768 is at most r.
++For each x, let E be the maximum distance from y to the two rigorous reference
++endpoints. Count a risk when E reaches the midpoint within this binade.
++The checker rejects an unguarded risk and also checks the actual result
++against **both** endpoints for every x, even across a power of two. The
++latter test covers asymmetric spacing at binade edges. Clearance statistics
++refer only to the within-binade test.
++
++| Exhaustive count per build | log1pmx | expm1mx |
++|---|---:|---:|
++| Radius r | 346 | 45 |
++| Errors if selected cubic always returned | 18,603 | 3,252 |
++| Risks | 36,985 | 6,503 |
++| Fallback evaluations | 89,425 (1.0660%) | 11,785 (0.1405%) |
++| Errors after fallback | 0 | 0 |
++| Maximum E, rounded up in binary64 ulps | 2,796,349 | 349,521 |
++| Minimum fast clearance, rounded down in binary64 ulps | 49,869 | 25,372 |
++
++For example, log input 0x380005a4 hits bin 32785. The cubic rounds to
++0xb0000a9e. The slow result and the independent reference are 0xb0000a9d.
++
++For comparison, make compare uses the same integer semantics on a fused
++Taylor cubic with a=b. It counts 116,892 and 19,581 uncorrected errors.
++Using the maximum error divided by 8192 and rounded up as a uniform
++radius takes 525,142 and 88,239 slow paths. The log radius 2048 is outside
++RP1's encoding limit, so this is an arithmetic comparison. The always-on
++quintic also passed all numerical cases. Its separately compiled benchmark
++has no RP1 machine certificate.
++
++## Why the arithmetic check works
++
++For input index i = 0,…,2²³−1 set m = 2²³+i. Then x = m·2⁻³⁸.
++The checker represents the factor after removing x² in units of 2⁻⁷⁶.
++Starting with magnitude 1/2, multiply by x(k−1)/k for log or x/k for exp,
++truncating downward for k=3,…,7. Sum with the Taylor signs. Each recurrence
++contracts by less than 2⁻¹⁴, so five truncations contribute at most
++5/(1−2⁻¹⁴) units. The alternating log remainder after division by x² is
++at most x⁶/8, below 2⁻¹¹ units. The positive exp tail is bounded by
++x⁶/(8!·(1−x)), smaller still. Thus ±16 units strictly encloses either
++factor. Signs are fixed. Multiplying the magnitude endpoints by m² gives
++exact integers in units of 2⁻¹⁵².
++
++Decoded coefficients are restricted near the relevant Taylor values.
++All factors and products here are normal. In each Horner step the exact
++product has scale 2⁻¹¹⁴. Split evaluation rounds this product to 53 bits
++before aligning and adding the constant. Fused evaluation rounds only the
++sum. Every factor after addition is exactly representable on the 2⁻⁷⁶
++grid, which replay tests. For p significant bits and k positive discarded
++bits, add 2^(k−1)−1 plus the retained low bit, then clear k bits. This
++implements nearest-even, including carry. The square times the last factor
++gets 53 bits and then 24. The largest scale-152 magnitudes are below 2¹²⁴,
++and aligned sums and recurrence numerators fit signed 128 bits.
++All magnitude comparisons are exact. Equal rounding of the reference
++endpoints implies equal rounding throughout by monotonicity.
++
++## Identity and trust boundary
++
++build.py generates C with inline constant materialization, invokes the
++compiler and linker, loads a trusted local single-entry dylib and reads the
++actual symbol bytes. The section size supplies the candidate extent.
++livecheck.py checks them again against the independent target and archived
++proof. bench.c compares the same loaded address it calls with the certified
++byte string and checks FPCR. The offline checker never loads code.
++
++check.py decodes little-endian words, symbolically tracks scalar registers,
++checks the unsigned guard sequence, follows the single B.HI to the shared
++FCVT and RET, and reconstructs both dataflow expressions. It recognizes
++move-wide constants, FMOV, FCVT, FMUL, FADD, FMADD, the specified integer
++extract/add/compare sequence and fixed exit. See [Arm's A64 overview](https://developer.arm.com/-/media/Files/pdf/graphics-and-multimedia/ARMv8_InstructionSetOverview.pdf).
++The format forbids calls, literal pools, loads, stores and other control
++flow. No relocations are needed in these bodies. Substitution of unsupported
++bytes fails even with the digest updated.
++
++We trust the series derivation, checker source, its Python and C++ runtimes,
++compiler and operating environment, A64 encoding interpretation, CPU
++semantics, caller ABI and FP state. For in-use claims we also trust the
++loader, symbol selection, address readback, integrity between check and
++call, and the benchmark harness. The kernel generator, C frontend,
++optimizer, assembler and linker need not preserve the intended arithmetic
++for an accepted body. Their **other** effects, including library initializers,
++dispatch, prologues outside the checked range or replacement after load, are
++outside the theorem. This is not a whole-program equivalence proof. The
++hash commits to bytes but gives no provenance or signature. MPFR and the
++legacy ABI declarations are trusted only for the independent experiment.
++
++## Regeneration, rejection and transfer
++
++RP1 was frozen after log and before exp, with both target meanings specified.
++make freeze verifies the archived first implementation and first artifacts.
++Independent review found a mutable Python return alias to the session cache.
++The current verifier copies the rows and tests both mutation rejection and
++subsequent original acceptance. No schema or numerical change was required.
++
++Each session recomputes the graph from bytes. An equal graph reuses all
++32 numerical blocks after the first successful replay. A different graph,
++including any contraction bit change, reruns all 8,388,608 execution
++obligations and reuses only the same target's 8,388,608 reference centers.
++A different target starts cold. No external cache is accepted. The compact
++certificates are deterministic replay records, so a cold verifier performs
++the full numerical work. They are not succinct proofs.
++
++| Median seconds, five local trials | log | exp |
++|---|---:|---:|
++| Full source search, build, readback and fresh split proof | 0.61149 | 0.60474 |
++| Cold fused verification | 0.47314 | 0.43883 |
++| Split verification after fused | 0.36081 | 0.35655 |
++| Same split graph again | 0.000093 | 0.000096 |
++
++Verification timers start after process launch and include decoding and
++certificate comparison. Full regeneration includes launch and shutdown.
++The measurements mix different contraction patterns and show workflow
++costs. They do not isolate the cost of each cached center.
++
++Apple Clang 21.0.0 with -O3 and contraction fast or off gave 140 or 156
++bytes respectively, including all constants and the fallback. LLVM 22.1.0
++via llvmlite emitted identical bodies from the same Apple frontend IR after
++removal of the Darwin stack-probe attribute. Both use Apple's assembler
++and linker. Generic Arm scheduling moved MOVN before the supported guard.
++That target and the Linux AArch64 ELF text were rejected. Linux was
++cross-compiled only. Unoptimized code and cold outlining also failed.
++The comparison covers two backend versions and one frontend. It establishes
++no other architecture or OS support.
++
++The adversarial suite runs 17 negative tests per function. They include
++missing coverage, mode, domain, duplicate keys, stale contraction certificates,
++register aliasing, wrong exit, branch, call, load and FMSUB. A zero guard
++and a corrupted slow coefficient have fresh hashes and decoded graphs.
++Both fail numerical replay itself.
++
++## Independent experiment and performance
++
++For each x, oracle.c evaluated log1p or expm1 at 160 bits with MPFR 2.4.2
++in both directed modes, then subtracted exact x in the same direction.
++Directed binary64 conversion preserves enclosure. Both enclosing numbers
++narrowed to identical nearest-even binary32 values for every input.
++Four workers took 112.56 s for log and 30.37 s for exp, including oracle
++build, file assembly and hashing. Repeated oracle streams matched SHA-256.
++Each loaded build was compared bitwise over the entire domain, totaling
++33,554,432 kernel comparisons. No claim depends on agreement by sampling.
++
++Darwin 27.2 arm64, Apple Silicon, Clang 21, -O3. The table gives the
++first run's medians of seven trials, 32 × 65,536 indirect calls each.
++Independent inputs use a deterministic permutation prefix. In the chain,
++the previous output bits and loop index select the next in-range input.
++Both columns include dispatch and harness cost. Chain time is end-to-end
++dependency latency, with no overhead subtraction. Errors are exhaustive.
++
++| Method | log ns independent / chain | log errors | exp ns independent / chain | exp errors |
++|---|---:|---:|---:|---:|
++| Identity control | 1.412 / 6.540 | — | 1.289 / 6.547 | — |
++| RP fused | 1.889 / 12.619 | 0 | 1.962 / 13.567 | 0 |
++| RP split | 1.924 / 13.103 | 0 | 2.135 / 14.147 | 0 |
++| Always fused quintic | 1.723 / 14.894 | 0 | 2.357 / 16.232 | 0 |
++| Apple binary32 then subtract | 4.212 / 25.318 | 8,388,399 | 5.471 / 16.323 | 8,388,399 |
++| Apple binary64 then subtract | 6.348 / 31.707 | 353 | 6.468 / 44.681 | 349 |
++| CORE binary32 then subtract | 6.403 / 21.657 | 8,388,399 | 6.017 / 25.957 | 8,388,399 |
++| R-style atanh series | 4.505 / 32.248 | 0 | — | — |
++
++The CORE rows use the [pinned mirror](https://github.com/lntue/core-math/tree/e0a3599597503f2af90311c82e2ca92dc06c789a)
++with contraction off. The errors belong to the residual compositions.
++The final row reimplements the small-argument expansion with r=x/(2+x)
++through r⁹, without timing R itself.
++
++The fused kernels delivered about 529 and 510 million independent calls/s
++in that run. A repeat gave 2.821 and 2.268 ns per independent call and
++15.502 and 14.889 ns per chain call, with the same error counts. Frequency,
++core placement and system load were uncontrolled. The log quintic won
++independent throughput in both runs. Both guarded fused kernels had lower
++chain times than their quintics. The evidence favors measuring the caller's
++actual mix before deploying a branch. There is no universal speedup claim.
++
++## Limits
++
++The chosen domain, instruction grammar and proof cost are intentionally
++small. A general library still needs dispatch and treatment of every other
++input and mode. A new target needs a mathematical enclosure and external
++validation. Exhaustive replay scales with the number of encodings. Formalizing
++the decoder and checker would reduce the largest remaining source of
++logical risk. The accompanying patch is a local proposal with no confirmed
++upstream acceptance.
+diff --git a/support/roundproof/PATCH.md b/support/roundproof/PATCH.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..d0264285978dd27b231ce0bf10e024d501adfca9
+--- /dev/null
++++ b/support/roundproof/PATCH.md
+@@ -0,0 +1,41 @@
++# Proposed CORE-MATH change
++
++**Subject** Add opt-in AArch64 certificate replay for two binary32 residual kernels
++
++The patch introduces support/roundproof and a README link. It leaves the
++public API, existing sources, default build and packaging unchanged. It
++addresses the cancellation that remains if a caller subtracts x from a
++rounded log1pf or expm1f. The experiment is confined to positive
++[2⁻¹⁵, 2⁻¹⁴) in nearest-even mode. It cannot serve as a general libm entry.
++
++The [base mirror revision](https://github.com/lntue/core-math/commit/e0a3599597503f2af90311c82e2ca92dc06c789a)
++is e0a3599597503f2af90311c82e2ca92dc06c789a. From a clean checkout at
++that revision with the patch in its parent directory, run
++
++```sh
++git apply --check ../core-math-roundproof.patch
++git apply ../core-math-roundproof.patch
++make -C support/roundproof -B verify
++make -C support/roundproof native
++make -C support/roundproof oracles
++make -C support/roundproof bench
++git apply --reverse --check ../core-math-roundproof.patch
++```
++
++Replay uses Python 3.10+ and a C++17 compiler with 128-bit integers.
++The later steps require the matching Apple Silicon toolchain and MPFR.
++Use git apply --reverse on unchanged patch contents to back out the source
++change. Generated work files are ignored.
++
++The patch test used the exact upstream README and the two source blobs
++needed for the benchmark in a fresh Git repository. It tested forward
++application, frozen hashes, offline tests, live native verification,
++benchmark linkage and reverse applicability. A full upstream checkout,
++integration CI, maintainer review and acceptance remain unconfirmed.
++For regeneration, place the pinned upstream README.md in work/README.md
++and run sh patch.sh from the standalone RoundProof directory. It checks
++all three upstream blob IDs first.
++
++The GitHub mirror provided log1pf.c (59acff34f935b17d07d1e08bce1b5ef32c1558ad)
++and expm1f.c (3d13d0f2008e4a18e556248a0044989b20334e37). The patch uses
++the in-tree copies. See results/patch-test.txt for the local test log.
+diff --git a/support/roundproof/README.md b/support/roundproof/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..54cbeddb8e2ecac552e47ee0467804ac2b76d5f6
+--- /dev/null
++++ b/support/roundproof/README.md
+@@ -0,0 +1,99 @@
++# RoundProof
++
++**Does this machine code round correctly?** RoundProof generates small
++floating-point kernels and checks their final AArch64 instructions. You can
++replay the proof on another CPU without executing the kernel.
++
++[Technical paper](PAPER.md) · [Frozen RP1 format](FORMAT.md) · [Machine code and certificates](proofs/)
++
++## See a one-bit error
++
++From the project root, run `make demo` with Python 3.10+, Make and a GCC
++or Clang C++17 compiler supporting 128-bit integers. The checker first
++verifies the entire input range, then the example traces one input.
++
++```text
++PASS  log1pmx / fast / input 0x380005a4
++Cubic       0xb0000a9e
++Guard       32785 in [32422, 33114] = True
++Path        quintic fallback
++Return      0xb0000a9d
++```
++
++Here the cubic lands on the wrong side of a binary32 rounding boundary.
++The guard catches it and adds two polynomial terms. Try
++`python3 example.py 387fffff --target expm1mx --mode off` to follow a
++point that stays on the short path.
++
++## What RP1 covers
++
++**Only 2⁻¹⁵ ≤ x < 2⁻¹⁴, binary32, nearest with ties to even, FPCR zero.**
++The caller checks the range. The proof covers the bits returned in s0.
++It excludes flags, errno, other modes and all inputs outside that interval.
++
++| Function | Exact value | Fallback | Errors after fallback |
++|---|---|---:|---:|
++| `log1pmx` | log(1+x) − x | 1.0660% | 0 / 8,388,608 |
++| `expm1mx` | exp(x) − 1 − x | 0.1405% | 0 / 8,388,608 |
++
++Each row holds for both supplied builds. The [decoder](check.py) recovers
++the polynomial, contraction choices and branch condition from the bytes.
++The [integer checker](replay.cpp) independently encloses each mathematical
++result and compares both endpoints with the decoded return. A compiler
++change can trigger a fresh proof or a rejection. The checker itself remains
++part of the [trusted base](PAPER.md#identity-and-trust-boundary).
++
++## Replay without executing a kernel
++
++Use Python 3.10+, make and a Clang or GCC C++17 compiler with 128-bit integers.
++Build the checker from reviewed source in a clean directory. Allow about
++300 MiB for two targets. No network, numerical libraries or generator required.
++
++```sh
++make -B verify
++python3 check.py log1pmx proofs/log1pmx-fast.bin proofs/log1pmx-fast.json
++make freeze
++```
++
++Expect four verified kernels and `PASS  34 negative tests`.
++Success requires exit status zero. A PASS binds only the supplied bytes and
++external target. Never load an untrusted dylib to obtain those bytes.
++
++## Regenerate and reproduce
++
++On Apple Silicon with Xcode and a matching Clang installation, run from this directory.
++
++```sh
++make native                 # rebuild, check live pointers against saved proofs
++make compare                # integer analysis of two alternative polynomials
++make oracles                # MPFR development files and pkg-config required
++make bench                  # verifies oracle hashes, compares live bytes again
++make timing                 # five replay and regeneration trials
++make matrix                 # optional llvmlite with LLVM 22 and native asm parser
++```
++
++The archived experiment used an LP64 MPFR 2.4.2 shared library and no headers.
++Only for that ABI, set MPFR_DIR to the directory containing libmpfr and libgmp
++before running make oracles. Use the default header-based build elsewhere.
++The benchmark consumes little-endian binary32 oracle streams. Their hashes
++are in results/oracles.sha256. Timing results depend on the host.
++
++To generate one source, use `python3 generate.py log1pmx work/candidate.c`
++after creating work/. **make regenerate replaces proofs/** for both targets.
++Use a scratch copy when evaluating a compiler change. Review changes and
++rerun make native and make bench before adoption. A changed supported graph
++requires a new exhaustive replay. Unsupported instructions fail closed.
++The fixed negative fixtures target the included Clang layouts.
++
++Read [the paper](PAPER.md) for the audit, proof, measurements and trust
++boundary, and [RP1](FORMAT.md) for the frozen interface. The reference
++implementation is MIT licensed. CORE-MATH source files retain their own notices.
++
++## Evidence and contributions
++
++- [Measurements](results/bench.csv) and [repeat run](results/bench-repeat.csv)
++- [Compiler matrix](results/matrix.txt) and [proof reuse](results/timing.txt)
++- [Independent MPFR run](results/mpfr.txt) and [adversarial fixtures](negative.py)
++- [Proposed CORE-MATH patch](PATCH.md) and [contributor guide](CONTRIBUTING.md)
++
++The CORE-MATH patch is an opt-in proposal. It has no confirmed upstream acceptance.
+diff --git a/support/roundproof/bench.c b/support/roundproof/bench.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..d16716d55ae20406cbca81056b0eb956a003d71f
+--- /dev/null
++++ b/support/roundproof/bench.c
+@@ -0,0 +1,121 @@
++// Native Darwin arm64 measurements. No fast-math. Each call uses the same ABI.
++#include <dlfcn.h>
++#include <math.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++
++enum { N=8388608, K=65536, REPS=32, TRIALS=7 };
++typedef float (*fn)(float);
++extern float cr_log1pf(float),cr_expm1f(float);
++static float ref[N],input[K],out[K];
++static volatile float sink;
++static uint32_t asu(float x){uint32_t u;memcpy(&u,&x,4);return u;}
++static float asf(uint32_t u){float x;memcpy(&x,&u,4);return x;}
++static float identity(float x){return x;}
++static float l32(float x){return log1pf(x)-x;}
++static float e32(float x){return expm1f(x)-x;}
++static float lc(float x){return cr_log1pf(x)-x;}
++static float ec(float x){return cr_expm1f(x)-x;}
++static float l64(float x){return (float)(log1p(x)-x);}
++static float e64(float x){return (float)(expm1(x)-x);}
++// Small-argument atanh series through r^9 as in R's pgamma algorithm.
++static float series(float x){
++    double r=x/(2.+x),t=r*r;
++    double p=2./9;
++    for(int k=7;k>=3;k-=2)p=p*t+2./k;
++    return (float)(r*(p*t-x));
++}
++static float full_l(float u){
++    double x=u;
++    return x*x*fma(x,fma(x,fma(x,1./5,-.25),1./3),-.5);
++}
++static float full_e(float u){
++    double x=u;
++    return x*x*fma(x,fma(x,fma(x,1./120,1./24),1./6),.5);
++}
++static void check(int ok){if(!ok){fprintf(stderr,"benchmark precondition failed\n");exit(1);}}
++static fn load(const char *name,const char *mode){
++    char path[256],sym[128];
++    snprintf(path,sizeof path,"work/%s-%s.dylib",name,mode);
++    void *h=dlopen(path,RTLD_LOCAL|RTLD_NOW);
++    check(h!=NULL);
++    snprintf(sym,sizeof sym,"rp_%s",name);
++    fn f=(fn)dlsym(h,sym);
++    snprintf(path,sizeof path,"proofs/%s-%s.bin",name,mode);
++    FILE *file=fopen(path,"rb");
++    check(file && f);
++    unsigned char buf[193];
++    size_t n=fread(buf,1,sizeof buf,file);
++    check(feof(file) && n>=100 && n<=192 && !memcmp((const void*)f,buf,n));
++    fclose(file);
++    return f;
++}
++static double now(void){
++    struct timespec t;
++    clock_gettime(CLOCK_MONOTONIC,&t);
++    return 1e9*t.tv_sec+t.tv_nsec;
++}
++static int compare(const void *a,const void *b){
++    double x=*(const double*)a,y=*(const double*)b;
++    return (x>y)-(x<y);
++}
++static double median(double *a){
++    qsort(a,TRIALS,sizeof *a,compare);
++    return a[TRIALS/2]/(K*REPS);
++}
++__attribute__((noinline))
++static void run(const char *target,const char *label,fn f,int must){
++    unsigned bad=0,first=0;
++    if(f!=identity){
++        for(unsigned i=0;i<N;i++){
++            if(asu(f(asf(0x38000000+i)))!=asu(ref[i])){
++                if(!bad)first=0x38000000+i;
++                bad++;
++            }
++        }
++        check(!must || !bad);
++    }
++    double a[TRIALS],b[TRIALS];
++    for(int t=0;t<TRIALS;t++){
++        double start=now();
++        for(int r=0;r<REPS;r++)
++            for(int i=0;i<K;i++)out[i]=f(input[i]);
++        a[t]=now()-start;
++        sink=out[t];
++        unsigned u=12345;
++        start=now();
++        for(int i=0;i<K*REPS;i++){
++            float y=f(asf(0x38000000+(u&0x7fffff)));
++            u=asu(y)*2654435761u+i;
++        }
++        b[t]=now()-start;
++        sink=asf(u);
++    }
++    printf("%s,%s,%u,%08x,%.3f,%.3f\n",target,label,bad,first,median(a),median(b));
++}
++int main(void){
++    uint64_t state;
++    __asm__ volatile("mrs %0, fpcr":"=r"(state));
++    check(state==0);
++    for(unsigned i=0;i<K;i++)input[i]=asf(0x38000000+((i*2654435761u)&0x7fffff));
++    puts("target,method,errors,first_bad_bits,ns_independent,ns_chain");
++    for(int l=1;l>=0;l--){
++        const char *name=l?"log1pmx":"expm1mx";
++        char path[128];
++        snprintf(path,sizeof path,"work/%s.oracle",name);
++        FILE *f=fopen(path,"rb");
++        check(f && fread(ref,4,N,f)==N && fgetc(f)==EOF);
++        fclose(f);
++        run(name,"control",identity,0);
++        run(name,"RP-fast",load(name,"fast"),1);
++        run(name,"RP-off",load(name,"off"),1);
++        run(name,"always-quintic",l?full_l:full_e,0);
++        run(name,"Apple-f32",l?l32:e32,0);
++        run(name,"Apple-f64",l?l64:e64,0);
++        run(name,"CORE-f32",l?lc:ec,0);
++        if(l)run(name,"atanh-series",series,0);
++    }
++}
+diff --git a/support/roundproof/build.py b/support/roundproof/build.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..47063094279b287865d3d79396fed33af6b7e81c
+--- /dev/null
++++ b/support/roundproof/build.py
+@@ -0,0 +1,41 @@
++"""Generate, link and read back a private single-function dylib on macOS ARM64."""
++import ctypes
++import subprocess
++import sys
++from pathlib import Path
++from generate import emit
++from check import Session, canonical, need
++
++def live(image,name):
++    # dlopen only trusted local builds. Use section size as a candidate, never as proof.
++    path=str(image.resolve())
++    info=subprocess.check_output(['otool','-l',path],text=True)
++    section=info.split('sectname __text\n')[1].split('size ')[1]
++    n=int(section.split()[0],16)
++    need(0<n<=4096)
++    lib=ctypes.CDLL(path)
++    return ctypes.string_at(getattr(lib,'rp_'+name),n)
++
++def compile_one(src,image,mode,extra=()):
++    subprocess.run(['clang','-O3','-ffp-contract='+mode,*extra,'-dynamiclib',src,'-o',image],check=True)
++
++def build(name):
++    Path('proofs').mkdir(exist_ok=True)
++    src=Path(f'proofs/{name}.c')
++    src.write_text(emit(name))
++    s=Session()
++    try:
++        for mode in ('fast','off'):
++            base=name+'-'+mode
++            image=Path('work',base+'.dylib')
++            compile_one(src,image,mode)
++            raw=live(image,name)
++            proof,reuse=s.prove(raw,name)
++            Path('proofs',base+'.bin').write_bytes(raw)
++            Path('proofs',base+'.json').write_bytes(canonical(proof))
++            print(base,len(raw),proof['graph'],[sum(col) for col in list(zip(*proof['blocks']))[:3]],reuse)
++    finally:
++        s.close()
++
++if __name__=='__main__':
++    build(sys.argv[1])
+diff --git a/support/roundproof/check.py b/support/roundproof/check.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..62f897bb3d6ed0dbe1683cfd5584eadb65ab10f5
+--- /dev/null
++++ b/support/roundproof/check.py
+@@ -0,0 +1,164 @@
++"""Standalone RP1 verifier. Requires a trusted local build of replay.cpp."""
++import hashlib
++import json
++from pathlib import Path
++import struct
++import subprocess
++import sys
++import time
++
++def need(v, msg='unsupported instruction graph'):
++    if not v:
++        raise ValueError(msg)
++
++def decode(code, name):
++    need(name in ('log1pmx','expm1mx'), 'target')
++    need(len(code)%4==0 and 100<=len(code)<=192, 'extent')
++    words=[v for v, in struct.iter_unpack('<I',code)]
++    half=0xbfe0000000000000 if name=='log1pmx' else 0x3fe0000000000000
++    # Symbolically execute both straight-line paths. No uninitialized register reads.
++    fp,reg={},{}
++    x='x'
++    square=('*',x,x)
++    def ins(w):
++        rd,n,m,j=w&31,(w>>5)&31,(w>>16)&31,(w>>10)&31
++        imm=(w>>5)&65535
++        shift=((w>>21)&3)*16
++        if w&0xff800000 in (0xd2800000,0xf2800000):
++            need(rd<16)
++            prev=reg[rd] if w&0x20000000 else 0
++            need(type(prev)==int)
++            reg[rd]=(prev&~(65535<<shift))|(imm<<shift)
++            return
++        need(rd<8)
++        if w&~31==0x1e22c000: # fcvt Dd,S0
++            need(0 not in fp)
++            fp[rd]=x
++        elif w&~1023==0x9e670000:
++            need(type(reg[n])==int)
++            fp[rd]=reg[n]
++        elif w&~31 in (0x1e7c1000,0x1e6c1000):
++            fp[rd]=0xbfe0000000000000 if w&0x100000 else 0x3fe0000000000000
++        elif w&0xffe0fc00==0x1e600800:
++            fp[rd]=('*',fp[n],fp[m])
++        elif w&0xffe0fc00==0x1e602800:
++            fp[rd]=('+',fp[n],fp[m])
++        elif w&0xffe08000==0x1f400000:
++            fp[rd]=('f',fp[n],fp[m],fp[j])
++        else:
++            raise ValueError(f'unsupported opcode {w:08x}')
++
++    def other(a,b,p):
++        need(a==p or b==p)
++        return b if a==p else a
++
++    def product(v,p):
++        need(isinstance(v,tuple) and v[0]=='*')
++        return other(v[1],v[2],p)
++
++    def stage(v):
++        need(isinstance(v,tuple))
++        if v[0]=='f':
++            return other(v[1],v[2],x),v[3],1
++        need(v[0]=='+')
++        a,b=v[1:]
++        if type(a)==int:
++            a,b=b,a
++        return product(a,x),b,0
++
++    i=0
++    while words[i]&~1023!=0x9e660000:
++        ins(words[i])
++        i+=1
++    transfer,shift,offset,add,cmp_,branch=words[i:i+6]
++    src=(transfer>>5)&31
++    fast=fp[src]
++    reg1=transfer&31
++    reg2=shift&31
++    reg3=offset&31
++    reg4=add&31
++    need(max(reg1,reg2,reg3,reg4)<16 and reg2!=reg3)
++    need(offset&0xffe00000==0x12800000) # MOVN W
++    r=32767-((offset>>5)&65535)
++    need(0<=r<=2047)
++    # LSR #13 + ADD UXTH, or UBFX #13,#16 + ADD
++    need((shift==0x530d7c00+(reg1<<5)+reg2 and
++          add==0x0b202000+(reg2<<16)+(reg3<<5)+reg4) or
++         (shift==0x530d7000+(reg1<<5)+reg2 and
++          add in (0x0b000000+(reg2<<16)+(reg3<<5)+reg4,
++                  0x0b000000+(reg3<<16)+(reg2<<5)+reg4)))
++    need(cmp_==0x7100001f+(reg4<<5)+(2*r<<10))
++    need(branch==0x54000008+((len(words)-2-i-5)<<5),'branch')
++    need(words[-2]==0x1e624000+(src<<5) and words[-1]==0xd65f03c0,'exit')
++    for t in (reg1,reg2,reg3,reg4):
++        reg.pop(t,None)
++    a,h,f0=stage(product(fast,square))
++    need(h==half)
++    for w in words[i+6:-2]:
++        ins(w)
++    v,h,f3=stage(product(fp[src],square))
++    need(h==half)
++    v,b,f2=stage(v)
++    e,d,f1=stage(v)
++    need(all(type(c)==int for c in (a,b,d,e)))
++    flags=f0+2*f1+4*f2+8*f3
++    need(len(words)==39-flags.bit_count())
++    return [int(name=='log1pmx'),flags,r,a,b,d,e]
++
++class Session:
++    def __init__(self, *, stderr=None):
++        self.cache={}
++        self.p=subprocess.Popen([Path(__file__).resolve().parent/'work/replay'],
++                                stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=stderr,text=True)
++
++    def close(self):
++        self.p.stdin.close()
++        need(self.p.wait()==0,'replay failed')
++
++    def prove(self,code,name):
++        graph=decode(code,name)
++        key=tuple(graph)
++        reuse='graph'
++        if key not in self.cache:
++            print(*graph,file=self.p.stdin,flush=True)
++            result=list(map(int,self.p.stdout.readline().split()))
++            need(len(result)==161,'numerical obligation')
++            reuse='enclosures' if result[0] else 'none'
++            self.cache[key]=[result[j:j+5] for j in range(1,161,5)]
++        return dict(format='RP1',target=name,abi='A64-LE-RN',lo='38000000',end='38800000',
++                    sha256=hashlib.sha256(code).hexdigest(),graph=graph,blocks=[row.copy() for row in self.cache[key]]),reuse
++
++def canonical(c):
++    return (json.dumps(c,sort_keys=True,separators=(',',':'))+'\n').encode()
++
++def verify(session,name,raw,cert):
++    proof,reuse=session.prove(raw,name)
++    need(canonical(proof)==cert,'certificate mismatch')
++    return reuse
++
++if __name__=='__main__':
++    if len(sys.argv)<4 or len(sys.argv)%3!=1:
++        sys.exit('usage: python3 check.py TARGET FILE.bin FILE.json [TARGET FILE.bin FILE.json ...]')
++    session=Session()
++    failure=None
++    try:
++        for i in range(1,len(sys.argv),3):
++            name,raw,cert=sys.argv[i:i+3]
++            start=time.perf_counter()
++            with open(raw,'rb') as f:
++                code=f.read(193)
++            with open(cert,'rb') as f:
++                record=f.read(8193)
++            need(len(record)<=8192,'certificate too large')
++            reuse=verify(session,name,code,record)
++            print('PASS',raw,'reuse',reuse,'seconds',round(time.perf_counter()-start,6))
++    except (OSError,ValueError,IndexError,KeyError,TypeError) as exc:
++        failure=exc
++    finally:
++        try:
++            session.close()
++        except ValueError as exc:
++            if failure is None:
++                failure=exc
++    if failure is not None:
++        sys.exit(f'REJECT {failure}')
+diff --git a/support/roundproof/compare.cpp b/support/roundproof/compare.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..9fc64af082dc888404efdc97bfa4224f9136743b
+--- /dev/null
++++ b/support/roundproof/compare.cpp
+@@ -0,0 +1,37 @@
++// Numerical comparison only. Share RP1's integer semantics, without certifying
++// the compiler's output for these alternative expressions.
++#include "work/arithmetic.hpp"
++#include <cstring>
++static I exact(double v){
++    uint64_t u;
++    std::memcpy(&u,&v,8);
++    return coeff(u);
++}
++int main(){
++    std::cout<<"target,always_quintic_errors,taylor_cubic_errors,guard_radius,guard_count\n";
++    for(int l:{1,0}){
++        I h=l?-one/2:one/2,b=exact(l?1./3:1./6);
++        I d=exact(l?-0.25:1./24),e=exact(l?1./5:1./120);
++        unsigned errors=0,miss=0,radius=0;
++        std::vector<unsigned> hist(32769);
++        for(unsigned m=N;m<2*N;++m){
++            U z=uint64_t(m)*m;
++            U lo=(mag(center(m,l))-16)*z,hi=lo+32*z;
++            U goal=rn(lo,24);
++            require(goal==rn(hi,24));
++            I q=step(step(step(e,m,d,true),m,b,true),m,h,true);
++            errors+=rn(rn(mag(q)*z,53),24)!=goal;
++            U y=rn(mag(step(b,m,h,true))*z,53);
++            miss+=rn(y,24)!=goal;
++            int shift=width(y)-53;
++            unsigned tail=(y>>shift)&0x1fffffff;
++            unsigned bin=tail>>13;
++            ++hist[std::abs(int(bin)-32768)];
++            U err=std::max(y>lo?y-lo:lo-y,y>hi?y-hi:hi-y);
++            radius=std::max(radius,unsigned((err+(U(8192)<<shift)-1)>>(shift+13)));
++        }
++        unsigned count=0;
++        for(unsigned j=0;j<=radius;j++)count+=hist[j];
++        std::cout<<(l?"log1pmx":"expm1mx")<<","<<errors<<","<<miss<<","<<radius<<","<<count<<"\n";
++    }
++}
+diff --git a/support/roundproof/example.py b/support/roundproof/example.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c9557d8e25480a365bff5e820e2358bcd66a7f3
+--- /dev/null
++++ b/support/roundproof/example.py
+@@ -0,0 +1,66 @@
++"""Trace one binary32 input after full RP1 replay. No native code is loaded."""
++import argparse
++from decimal import Decimal, localcontext
++from fractions import Fraction
++from pathlib import Path
++import struct
++
++from check import Session, decode, verify
++
++
++def binary64(bits):
++    return Fraction(struct.unpack(">d", bits.to_bytes(8, "big"))[0])
++
++
++def binary32(value):
++    return struct.pack(">f", float(value)).hex()
++
++
++def trace(name, mode, bits):
++    if not 0x38000000 <= bits < 0x38800000:
++        raise ValueError("RP1 requires 0x38000000 <= bits < 0x38800000")
++    root = Path(__file__).parent / "proofs" / f"{name}-{mode}"
++    raw = root.with_suffix(".bin").read_bytes()
++    session = Session()
++    try:
++        verify(session, name, raw, root.with_suffix(".json").read_bytes())
++    finally:
++        session.close()
++
++    logcase, flags, radius, *coefficients = decode(raw, name)
++    a, b, d, e = map(binary64, coefficients)
++    x = Fraction(struct.unpack(">f", bits.to_bytes(4, "big"))[0])
++    h = Fraction(-1 if logcase else 1, 2)
++
++    def stage(multiplier, offset, site):
++        product = x * multiplier
++        if not flags & (1 << site):
++            product = Fraction(float(product))
++        return Fraction(float(product + offset))
++
++    cubic = float(x * x * stage(a, h, 0))
++    guard = (int.from_bytes(struct.pack(">d", cubic), "big") >> 13) & 65535
++    slow = abs(guard - 32768) <= radius
++    y = cubic
++    if slow:
++        y = float(x * x * stage(stage(stage(e, d, 1), b, 2), h, 3))
++    # This decimal value is illustrative. Integer replay establishes correctness.
++    with localcontext() as ctx:
++        ctx.prec = 80
++        u = Decimal(x.numerator) / x.denominator
++        reference = ((1 + u).ln() if logcase else u.exp() - 1) - u
++    print(f"PASS  {name} / {mode} / input 0x{bits:08x}")
++    print(f"Cubic       0x{binary32(cubic)}")
++    print(f"Guard       {guard} in [{32768-radius}, {32768+radius}] = {slow}")
++    print(f"Path        {'quintic fallback' if slow else 'cubic'}")
++    print(f"Return      0x{binary32(y)}")
++    print(f"Reference   {reference:.22e}")
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("bits", type=lambda s: int(s, 16), nargs="?", default=0x380005A4)
++    parser.add_argument("--target", choices=["log1pmx", "expm1mx"], default="log1pmx")
++    parser.add_argument("--mode", choices=["fast", "off"], default="fast")
++    args = parser.parse_args()
++    trace(args.target, args.mode, args.bits)
+diff --git a/support/roundproof/generate.py b/support/roundproof/generate.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..964554d4e39d33437d25d1c0d97239382efc3c26
+--- /dev/null
++++ b/support/roundproof/generate.py
+@@ -0,0 +1,51 @@
++"""Untrusted search and C emitter. Replay decides admissibility."""
++import math, struct, sys
++from pathlib import Path
++
++def bits(v):
++    return int.from_bytes(struct.pack('>d',v),'big')
++
++def choose(log):
++    h,b,d,e=(-.5,1/3,-.25,1/5) if log else (.5,1/6,1/24,1/120)
++    scale=2**(22 if log else 23)
++    # Search constants encodable with two 16-bit moves. Sample for cost only.
++    grid=[]
++    for i in range(4097):
++        x=(4096+i)*2**-27
++        y=x*x*(h+x*(b+x*(d+x*e)))
++        grid.append((b+x*(d+x*e),x**3/math.ulp(y)))
++    def cost(c):
++        return max(abs(c-t)*weight for t,weight in grid)
++    candidates=[i/scale for i in range(round(b*scale)-80,round(b*scale)+81)]
++    c=min(candidates,key=cost)
++    # Guard bins cover the smaller of the two distances to the middle.
++    radius=math.ceil(cost(c)*1.005/8192)+2
++    return (c,b,d,e),radius
++
++def emit(name):
++    assert name in ('log1pmx','expm1mx')
++    log=name=='log1pmx'
++    (a,b,d,e),r=choose(log)
++    h='-0.5' if log else '0.5'
++    # Keep the slow constants in registers. Avoid relocations and literal pools.
++    def literal(v):
++        u=bits(v)
++        return '({ unsigned long long q; __asm__("movz %0, #'+str(u&65535)+''.join(
++            f'\\nmovk %0, #{u>>j&65535}, lsl #{j}' for j in (16,32,48)
++        )+'" : "=r"(q)); __builtin_bit_cast(double,q); })'
++    return f"""// Generated by RoundProof. RN only, 0x1p-15f <= u < 0x1p-14f.
++float rp_{name}(float u) {{
++    double x=u, z=x*x;
++    double y=z*(x*{a.hex()} + ({h}));
++    unsigned bin=(__builtin_bit_cast(unsigned long long,y)>>13)&65535;
++    if (bin-32768u+{r}u <= {2*r}u) {{
++        double b={literal(b)};
++        double d={literal(d)};
++        double e={literal(e)};
++        y=z*(x*(b+x*(d+x*e)) + ({h}));
++    }}
++    return (float)y;
++}}
++"""
++if __name__=='__main__':
++    Path(sys.argv[2]).write_text(emit(sys.argv[1]))
+diff --git a/support/roundproof/livecheck.py b/support/roundproof/livecheck.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..6552e833bf5ae3b7eafc848666a1019083f3fd8a
+--- /dev/null
++++ b/support/roundproof/livecheck.py
+@@ -0,0 +1,21 @@
++"""Check the entry bytes of locally built and trusted-to-load Darwin dylibs."""
++from pathlib import Path
++from build import compile_one,live
++from check import Session,verify,need
++from generate import emit
++
++s=Session()
++try:
++    for name in ('log1pmx','expm1mx'):
++        src=Path('proofs',name+'.c')
++        need(src.read_text()==emit(name),'generated source drift')
++        for mode in ('fast','off'):
++            base=name+'-'+mode
++            image=Path('work',base+'.dylib')
++            compile_one(src,image,mode)
++            raw=live(image,name)
++            reuse=verify(s,name,raw,Path('proofs',base+'.json').read_bytes())
++            need(raw==Path('proofs',base+'.bin').read_bytes(),'entry drift')
++            print('PASS loaded',base,reuse)
++finally:
++    s.close()
+diff --git a/support/roundproof/llvm.py b/support/roundproof/llvm.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a2916b853a89b107082634f533a07336dd0ab345
+--- /dev/null
++++ b/support/roundproof/llvm.py
+@@ -0,0 +1,12 @@
++# Optional second backend. The Apple frontend still produces the input IR.
++import sys
++from pathlib import Path
++import llvmlite.binding as llvm
++llvm.initialize_all_targets()
++llvm.initialize_all_asmprinters()
++llvm.initialize_native_asmparser()
++print("LLVM",llvm.llvm_version_info,flush=True)
++ir=llvm.parse_assembly(Path(sys.argv[1]).read_text().replace('"probe-stack"="__chkstk_darwin"',''))
++ir.verify()
++tm=llvm.Target.from_triple(ir.triple).create_target_machine(opt=3)
++Path(sys.argv[2]).write_text(tm.emit_assembly(ir))
+diff --git a/support/roundproof/matrix.py b/support/roundproof/matrix.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..552d033b344bca936b5d92c76ed89ff2dcd08af8
+--- /dev/null
++++ b/support/roundproof/matrix.py
+@@ -0,0 +1,103 @@
++import hashlib,subprocess,sys,time,statistics
++from pathlib import Path
++from build import compile_one,live
++from check import Session,verify,canonical,need
++from generate import emit
++
++def run(*cmd):
++    subprocess.run(cmd,check=True)
++
++def matrix(name):
++    src=Path('proofs',name+'.c')
++    session=Session()
++    for mode in ('fast','off'):
++        baseline=Path('proofs',name+'-'+mode+'.bin').read_bytes()
++        for tag,extra in [('apple-m1',['-mcpu=apple-m1']),('armv8',['-mcpu=generic']),
++                          ('llvm22',[]),('O0',['-O0']),('outlined',[])]:
++            image=Path('work',name+'-'+mode+'-'+tag+'.dylib')
++            if tag=='llvm22':
++                ir=Path('work/rp.ll')
++                asm=Path('work/rp.s')
++                run('clang','-O3','-ffp-contract='+mode,'-S','-emit-llvm',src,'-o',ir)
++                run(sys.executable,'llvm.py',ir,asm)
++                run('clang','-dynamiclib',asm,'-o',image)
++            elif tag=='outlined':
++                hinted=Path('work/hinted.c')
++                hinted.write_text(src.read_text().replace('if (bin','if (__builtin_expect(bin').replace('u) {\n        double b','u,0)) {\n        double b'))
++                compile_one(hinted,image,mode)
++            else:
++                compile_one(src,image,mode,extra)
++            code=live(image,name)
++            print(name,mode,tag,len(code),hashlib.sha256(code).hexdigest(),end=' ')
++            try:
++                cert,reuse=session.prove(code,name)
++            except (KeyError,ValueError,IndexError,TypeError) as e:
++                print('REJECT',str(e),flush=True)
++                need(tag in ('O0','outlined','armv8','llvm22'),'unexpected rejection')
++                continue
++            need(tag!='O0')
++            print('PASS',reuse,'identical' if code==baseline else 'changed',flush=True)
++            if code==baseline:
++                verify(session,name,code,Path('proofs',name+'-'+mode+'.json').read_bytes())
++            else:
++                Path(str(image)+'.bin').write_bytes(code)
++                Path(str(image)+'.json').write_bytes(canonical(cert))
++        # Compile freestanding exactly the same source for a second OS/ABI.
++        obj=Path('work',name+'-'+mode+'.o')
++        run('clang','-target','aarch64-linux-gnu','-ffreestanding','-O3','-ffp-contract='+mode,'-c',src,'-o',obj)
++        import struct
++        elf=obj.read_bytes()
++        need(elf[:6]==b'\x7fELF\x02\x01' and struct.unpack_from('<H',elf,18)[0]==183)
++        shoff=struct.unpack_from('<Q',elf,40)[0]
++        size,count,si=struct.unpack_from('<HHH',elf,58)
++        def header(i):
++            return struct.unpack_from('<IIQQQQIIQQ',elf,shoff+size*i)
++        def section(i):
++            h=header(i)
++            return elf[h[4]:h[4]+h[5]]
++        names=section(si)
++        text,=[i for i in range(count) if names[header(i)[0]:].split(b'\0')[0]==b'.text']
++        need(not any(header(i)[1] in (4,9) and header(i)[7]==text for i in range(count)))
++        raw=section(text)
++        print(name,mode,'AArch64 Linux ELF text only',len(raw),hashlib.sha256(raw).hexdigest(),end=' ')
++        try:
++            cert,reuse=session.prove(raw,name)
++            print('PASS',reuse,flush=True)
++        except (KeyError,ValueError,IndexError,TypeError) as e:
++            print('REJECT',str(e),flush=True)
++    session.close()
++
++def timing(name):
++    cases=[]
++    for mode in ('fast','off'):
++        base=Path('proofs',name+'-'+mode)
++        cases.append((base.with_suffix('.bin').read_bytes(),base.with_suffix('.json').read_bytes()))
++    samples=[[] for _ in range(4)]
++    for _ in range(5):
++        s=Session()
++        for j,k in enumerate((0,1,1)):
++            start=time.perf_counter()
++            reuse=verify(s,name,*cases[k])
++            samples[j].append(time.perf_counter()-start)
++            need(reuse==['none','enclosures','graph'][j])
++        s.close()
++        start=time.perf_counter()
++        src=Path('work',name+'-regen.c')
++        src.write_text(emit(name))
++        image=src.with_suffix('.dylib')
++        compile_one(src,image,'off')
++        raw=live(image,name)
++        s=Session()
++        proof,reuse=s.prove(raw,name)
++        s.close()
++        need(canonical(proof)==cases[1][1])
++        samples[3].append(time.perf_counter()-start)
++    for tag,vals in zip(['cold-fast','changed-off','same-off','full-off'],samples):
++        print(name,tag,round(statistics.median(vals),7),[round(v,7) for v in vals])
++
++if __name__=='__main__':
++    for target in ('log1pmx','expm1mx'):
++        if sys.argv[1]=='matrix':
++            matrix(target)
++        else:
++            timing(target)
+diff --git a/support/roundproof/negative.py b/support/roundproof/negative.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..6dd82b99eeac2da03063b31c9c6cd8a02ac59332
+--- /dev/null
++++ b/support/roundproof/negative.py
+@@ -0,0 +1,60 @@
++"""Deliberately invalid proofs and byte mutations, including rehashed ones."""
++import hashlib,json,subprocess
++from pathlib import Path
++import struct
++from check import Session, canonical, verify, need, decode
++
++def reject(label,fn):
++    try:
++        fn()
++    except (ValueError,KeyError,IndexError,TypeError) as e:
++        print('PASS  rejected',label,str(e))
++    else:
++        raise AssertionError(label)
++
++def tests(name):
++    p=Path('proofs',name+'-fast')
++    raw=p.with_suffix('.bin').read_bytes()
++    cert=p.with_suffix('.json').read_bytes()
++    c=json.loads(cert)
++    s=Session()
++    proof,_=s.prove(raw,name)
++    proof['blocks'][0][0]=-1
++    reject('mutable-alias',lambda:verify(s,name,raw,canonical(proof)))
++    verify(s,name,raw,cert)
++    for tag,field,value in [('coverage','blocks',c['blocks'][:-1]),
++                            ('mode','abi','A64-LE-RZ'),('identity','sha256','0'*64),
++                            ('domain','lo','37ffffff'),('flags','graph',[0]*7)]:
++        reject(tag,lambda:verify(s,name,raw,canonical(dict(c,**{field:value}))))
++    reject('stale-after-contraction',lambda:verify(s,name,Path('proofs',name+'-off.bin').read_bytes(),cert))
++    reject('duplicate-key',lambda:verify(s,name,raw,b'{"abi":"A64-LE-RN",'+cert[1:]))
++    words=list(struct.unpack('<35I',raw))
++    def edit(changes):
++        w=words.copy()
++        for i,v in changes.items():
++            w[i]=v
++        return struct.pack('<35I',*w)
++    for label,i,word in [('call',0,0x94000000),('return',34,0xd65f03a0),
++                         ('branch',13,words[13]^32),('alias',11,words[11]^32),
++                         ('fmsub',6,words[6]^32768),('load',17,0xf9400000),
++                         ('bad-source',7,words[7]^(7<<16))]:
++        mutated=edit({i:word})
++        forged=canonical(dict(c,sha256=hashlib.sha256(mutated).hexdigest()))
++        reject(label,lambda:verify(s,name,mutated,forged))
++    s.close()
++    # Legal graphs with invalid arithmetic. Recompute hash AND graph to get past syntax.
++    for tag,changes in [('radius-zero',{10:0x12800000+(32767<<5)+(words[10]&31),
++                                        12:words[12]&~(4095<<10)}),
++                        ('slow-coefficient',{16:words[16]^(256<<5)})]:
++        mutated=edit(changes)
++        graph=decode(mutated,name)
++        forged=canonical(dict(c,graph=graph,sha256=hashlib.sha256(mutated).hexdigest()))
++        t=Session(stderr=subprocess.PIPE)
++        reject(tag,lambda:verify(t,name,mutated,forged))
++        need(t.p.wait(timeout=5)==1,'expected numerical failure')
++        need(t.p.stderr.read().strip()=='failed obligation','wrong failure reason')
++        t.p.stdin.close()
++        t.p.stderr.close()
++for name in ('log1pmx','expm1mx'):
++    tests(name)
++print("PASS  34 negative tests")
+diff --git a/support/roundproof/oracle.c b/support/roundproof/oracle.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..01ab2e3f0ad6dbba529a6e42215abdfc5dabad0d
+--- /dev/null
++++ b/support/roundproof/oracle.c
+@@ -0,0 +1,46 @@
++// Independent directed MPFR enclosure. Requires nearest-even for the two casts.
++#include <stdio.h>
++#include <stdlib.h>
++#include <stdint.h>
++#include <string.h>
++#include <fenv.h>
++#ifdef LEGACY_MPFR
++// LP64 MPFR 2.4.2 ABI when only the shared library is installed.
++typedef struct { long prec; int sign; long exp; void *limbs; } number;
++typedef number mpfr_t[1];
++enum {MPFR_RNDN=0, MPFR_RNDU=2, MPFR_RNDD=3};
++extern void mpfr_init2(number*,long),mpfr_clear(number*);
++extern int mpfr_set_d(number*,double,int),mpfr_sub(number*,number*,number*,int);
++extern int mpfr_log1p(number*,number*,int),mpfr_expm1(number*,number*,int);
++extern double mpfr_get_d(number*,int);
++extern const char *mpfr_get_version(void);
++#else
++#include <mpfr.h>
++#endif
++int main(int argc,char **argv){
++    if(argc!=5 || fesetround(FE_TONEAREST)) return 1;
++    int logcase=!strcmp(argv[1],"log1pmx");
++    if(!logcase && strcmp(argv[1],"expm1mx")) return 1;
++    unsigned start=atoi(argv[2]),end=atoi(argv[3]);
++    FILE *out=fopen(argv[4],"wb");
++    if(!out || start>=end || end>(1u<<23)) return 1;
++    mpfr_t x,y;
++    mpfr_init2(x,160); mpfr_init2(y,160);
++    for(unsigned i=start;i<end;i++){
++        mpfr_set_d(x,(i+(1u<<23))*0x1p-38,MPFR_RNDN);
++        float a[2];
++        for(int j=0;j<2;j++){
++            int mode=j?MPFR_RNDU:MPFR_RNDD;
++            if(logcase) mpfr_log1p(y,x,mode);
++            else mpfr_expm1(y,x,mode);
++            mpfr_sub(y,y,x,mode);
++            a[j]=(float)mpfr_get_d(y,mode);
++        }
++        if(memcmp(a,a+1,4) || fwrite(a,4,1,out)!=1){
++            fprintf(stderr,"undecided or write failure at %u\n",i);return 2;
++        }
++    }
++    fprintf(stderr,"MPFR %s %s [%u,%u) resolved\n",mpfr_get_version(),argv[1],start,end);
++    mpfr_clear(x);mpfr_clear(y);
++    return fclose(out)!=0;
++}
+diff --git a/support/roundproof/oracle.sh b/support/roundproof/oracle.sh
+new file mode 100644
+index 0000000000000000000000000000000000000000..acad08ff2faab21b8e9519c345d71f0faa171169
+--- /dev/null
++++ b/support/roundproof/oracle.sh
+@@ -0,0 +1,16 @@
++#!/bin/sh
++set -eu
++mkdir -p work
++if test -n "${MPFR_DIR:-}"; then
++  clang -O3 -DLEGACY_MPFR oracle.c -L"$MPFR_DIR" -Wl,-rpath,"$MPFR_DIR" -lmpfr -lgmp -o work/oracle
++else
++  clang -O3 oracle.c $(pkg-config --cflags --libs mpfr) -o work/oracle
++fi
++pids=""
++for n in 0 1 2 3; do
++  work/oracle "$1" $((n*2097152)) $(((n+1)*2097152)) "work/$1.part$n" &
++  pids="$pids $!"
++done
++for p in $pids; do wait "$p"; done
++cat work/"$1".part[0123] > work/"$1".oracle
++shasum -a 256 work/"$1".oracle
+diff --git a/support/roundproof/proofs/expm1mx-fast.bin b/support/roundproof/proofs/expm1mx-fast.bin
+new file mode 100644
+index 0000000000000000000000000000000000000000..f5d69d3940deadd4f51620bfc72f41100f01e7a8
+GIT binary patch
+literal 140
+zcmZQLpd`o0ks!yh_SB^nKc0VLW=x;QB#<M=%;7Ar%#kdY!H_nOqn0<=^H;x+hN1?y
+zd?sUI2NOfcid9{gR;*g}X~n8jpJ4h>#J)WL!~!%+L#gSKhSH)>8cK&gX?%G8i4`cu
+bBH$|D%;O-Rz~KP2BS9{~AxZ84bNn>`qhC5w
+
+literal 0
+HcmV?d00001
+
+diff --git a/support/roundproof/proofs/expm1mx-fast.json b/support/roundproof/proofs/expm1mx-fast.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..c274e6b4511b8dce7fb9b65ce33e8a75cd9ae57c
+--- /dev/null
++++ b/support/roundproof/proofs/expm1mx-fast.json
+@@ -0,0 +1 @@
++{"abi":"A64-LE-RN","blocks":[[365,128,255,275516,101706],[338,127,260,288228,86569],[362,150,300,300122,75321],[384,158,329,311037,60700],[343,152,291,320799,52277],[357,139,309,329228,43093],[376,170,337,336136,41453],[370,172,333,341328,33468],[383,177,352,344599,25522],[358,182,333,345738,27557],[371,173,345,345737,25512],[343,154,313,344522,25372],[369,161,327,340727,31964],[371,101,212,334115,43598],[394,83,167,162221,209326],[433,91,174,155728,214542],[362,68,139,147449,230673],[391,61,126,137249,241547],[385,70,138,124991,250589],[350,49,92,110533,266009],[383,49,78,93728,287843],[394,31,60,74426,303502],[360,19,34,52474,320832],[337,7,13,27714,354866],[344,8,13,30885,342688],[368,16,44,65059,311170],[381,45,100,102713,272516],[338,54,107,144025,231858],[343,62,141,189178,188622],[405,116,218,238357,147238],[369,130,262,291753,81833],[358,149,301,349521,33171]],"end":"38800000","format":"RP1","graph":[0,15,45,4595172899966418944,4595172819793696085,4586165620538955093,4575957461383581969],"lo":"38000000","sha256":"311e692143d4b3c3e581534e128bd5c48087c1d4c492ada44498c251a9dc6c66","target":"expm1mx"}
+diff --git a/support/roundproof/proofs/expm1mx-off.bin b/support/roundproof/proofs/expm1mx-off.bin
+new file mode 100644
+index 0000000000000000000000000000000000000000..97bea01f92441e566b35baa3a78210cc0b2477a5
+GIT binary patch
+literal 156
+zcmZQPpd_cjktoNp_SB^nKc0VLVoaZ>%#kF=B#<MQtdS(g%#kdY!H_nOqn0<=^H;x+
+zhN1?yd?sVz3nqq;6|1@~tys0{(~4E6K7sTy1NEYaeR=+g1t_MW)O1NhY0)PQr9+=I
+qK0N=#3KUc2NR?Znks{Xuw7Xd&SuPPsD}wDyluK|(k~_d0e+>Y2TR)Wm
+
+literal 0
+HcmV?d00001
+
+diff --git a/support/roundproof/proofs/expm1mx-off.json b/support/roundproof/proofs/expm1mx-off.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..986a5ecdc58a50291856e1dd5a6c0d8d0cd15fec
+--- /dev/null
++++ b/support/roundproof/proofs/expm1mx-off.json
+@@ -0,0 +1 @@
++{"abi":"A64-LE-RN","blocks":[[365,128,255,275516,101706],[338,127,260,288228,86569],[362,150,300,300122,75321],[384,158,329,311037,60700],[343,152,291,320799,52277],[357,139,309,329228,43093],[376,170,337,336136,41453],[370,172,333,341328,33468],[383,177,352,344599,25522],[358,182,333,345738,27557],[371,173,345,345737,25512],[343,154,313,344522,25372],[369,161,327,340727,31964],[371,101,212,334115,43598],[394,83,167,162221,209326],[433,91,174,155728,214542],[362,68,139,147449,230673],[391,61,126,137249,241547],[385,70,138,124991,250589],[350,49,92,110533,266009],[383,49,78,93728,287843],[394,31,60,74426,303502],[360,19,34,52474,320832],[337,7,13,27714,354866],[344,8,13,30885,342688],[368,16,44,65059,311170],[381,45,100,102713,272516],[338,54,107,144025,231858],[343,62,141,189178,188622],[405,116,218,238357,147238],[369,130,262,291753,81833],[358,149,301,349521,33171]],"end":"38800000","format":"RP1","graph":[0,0,45,4595172899966418944,4595172819793696085,4586165620538955093,4575957461383581969],"lo":"38000000","sha256":"a3fe6f4487b80f65393345061f5055bbb627e0932bbc03ba126e94094f60b95b","target":"expm1mx"}
+diff --git a/support/roundproof/proofs/expm1mx.c b/support/roundproof/proofs/expm1mx.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..3dcd5db016b32b2dc8812918f06e2a1f07813527
+--- /dev/null
++++ b/support/roundproof/proofs/expm1mx.c
+@@ -0,0 +1,13 @@
++// Generated by RoundProof. RN only, 0x1p-15f <= u < 0x1p-14f.
++float rp_expm1mx(float u) {
++    double x=u, z=x*x;
++    double y=z*(x*0x1.5556800000000p-3 + (0.5));
++    unsigned bin=(__builtin_bit_cast(unsigned long long,y)>>13)&65535;
++    if (bin-32768u+45u <= 90u) {
++        double b=({ unsigned long long q; __asm__("movz %0, #21845\nmovk %0, #21845, lsl #16\nmovk %0, #21845, lsl #32\nmovk %0, #16325, lsl #48" : "=r"(q)); __builtin_bit_cast(double,q); });
++        double d=({ unsigned long long q; __asm__("movz %0, #21845\nmovk %0, #21845, lsl #16\nmovk %0, #21845, lsl #32\nmovk %0, #16293, lsl #48" : "=r"(q)); __builtin_bit_cast(double,q); });
++        double e=({ unsigned long long q; __asm__("movz %0, #4369\nmovk %0, #4369, lsl #16\nmovk %0, #4369, lsl #32\nmovk %0, #16257, lsl #48" : "=r"(q)); __builtin_bit_cast(double,q); });
++        y=z*(x*(b+x*(d+x*e)) + (0.5));
++    }
++    return (float)y;
++}
+diff --git a/support/roundproof/proofs/log1pmx-fast.bin b/support/roundproof/proofs/log1pmx-fast.bin
+new file mode 100644
+index 0000000000000000000000000000000000000000..d3a72da5a3f68abba445861944667b24d9d982bb
+GIT binary patch
+literal 140
+zcmZQLpd`o0ks!yh<kY1Vzn*_$W=x;QBv2#A%;7Ar%#kdY!H_nOqn0;#<&}OR4Mh!Z
+z`HNhI9ZU=%D^_(~TCr-?rxmMCeS+!ZU}(6+!LZ;H2g89+9KXJQVgZ`vVLbVghVkZ4
+n8pfADY5aWti4`cuBH$|D%;O-Rz~KP2BS9{~AxZ84bNn>`^LsZD
+
+literal 0
+HcmV?d00001
+
+diff --git a/support/roundproof/proofs/log1pmx-fast.json b/support/roundproof/proofs/log1pmx-fast.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..bf553bd3d5193d1db7c66c932bba4b8351134431
+--- /dev/null
++++ b/support/roundproof/proofs/log1pmx-fast.json
+@@ -0,0 +1 @@
++{"abi":"A64-LE-RN","blocks":[[2774,700,1410,2796349,1388144],[2762,732,1427,1519824,1340283],[2782,740,1517,1572164,1273641],[2736,773,1534,1617501,1222366],[2884,884,1727,1654771,1181547],[2748,825,1653,1682863,1158435],[2621,794,1623,1700617,1139464],[2793,840,1646,1706824,1131015],[2752,839,1645,1706824,1132450],[2838,847,1645,1700229,1141544],[2759,855,1666,1679529,1166337],[2743,753,1561,1643370,1206914],[2756,794,1570,1590354,1262077],[2744,435,894,1519032,1329204],[2830,321,655,713955,2134166],[2767,318,617,657722,2187410],[2974,293,580,590019,2263662],[2754,250,484,510029,2343532],[2852,192,396,416906,2436464],[2853,124,256,309783,2539366],[2796,47,96,187768,2651716],[2820,21,36,104626,2743263],[2842,93,180,276908,2584706],[2763,174,341,467889,2372239],[2785,280,543,678582,2173123],[2775,385,766,910021,1937627],[2847,536,995,1163269,1684372],[2810,655,1272,1439407,1413420],[2815,781,1550,1739543,1127572],[2928,987,1992,2064810,829317],[2754,1073,2179,2416364,452383],[2768,1262,2529,2795383,49869]],"end":"38800000","format":"RP1","graph":[1,15,346,4599676190356144128,4599676419421066581,13821547256400052224,4596373779694328218],"lo":"38000000","sha256":"49b98ca30177ba24da51b235c4bbe8f0be572291d625500f43f63e79a03e9a0d","target":"log1pmx"}
+diff --git a/support/roundproof/proofs/log1pmx-off.bin b/support/roundproof/proofs/log1pmx-off.bin
+new file mode 100644
+index 0000000000000000000000000000000000000000..329098344d8f2fa45ba970a05ad2eb3a3f361ab8
+GIT binary patch
+literal 156
+zcmZQPpd_cjktoNp<kY1Vzn*_$VoaZ>%#kF=Bv2!ltdS(g%#kdY!H_nOqn0;#<&}OR
+z4Mh!Z`HNhIFPIoYR;=o}v|`n&Pb*fP`UKL;4AjfP&~S-^VZkR3h6A5CetrMM0u=Kw
+zo_tBec=IO><IA5kem?)i3KUc2NR?Znks{Xuw7Xd&SuPPsD}wDyluK|(k~_d0e+>Yh
+CPdror
+
+literal 0
+HcmV?d00001
+
+diff --git a/support/roundproof/proofs/log1pmx-off.json b/support/roundproof/proofs/log1pmx-off.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..65079f75a984684e6ff53d52ff63e1a96536a05d
+--- /dev/null
++++ b/support/roundproof/proofs/log1pmx-off.json
+@@ -0,0 +1 @@
++{"abi":"A64-LE-RN","blocks":[[2774,700,1410,2796349,1388144],[2762,732,1427,1519824,1340283],[2782,740,1517,1572164,1273641],[2736,773,1534,1617501,1222366],[2884,884,1727,1654771,1181547],[2748,825,1653,1682863,1158435],[2621,794,1623,1700617,1139464],[2793,840,1646,1706824,1131015],[2752,839,1645,1706824,1132450],[2838,847,1645,1700229,1141544],[2759,855,1666,1679529,1166337],[2743,753,1561,1643370,1206914],[2756,794,1570,1590354,1262077],[2744,435,894,1519032,1329204],[2830,321,655,713955,2134166],[2767,318,617,657722,2187410],[2974,293,580,590019,2263662],[2754,250,484,510029,2343532],[2852,192,396,416906,2436464],[2853,124,256,309783,2539366],[2796,47,96,187768,2651716],[2820,21,36,104626,2743263],[2842,93,180,276908,2584706],[2763,174,341,467889,2372239],[2785,280,543,678582,2173123],[2775,385,766,910021,1937627],[2847,536,995,1163269,1684372],[2810,655,1272,1439407,1413420],[2815,781,1550,1739543,1127572],[2928,987,1992,2064810,829317],[2754,1073,2179,2416364,452383],[2768,1262,2529,2795383,49869]],"end":"38800000","format":"RP1","graph":[1,0,346,4599676190356144128,4599676419421066581,13821547256400052224,4596373779694328218],"lo":"38000000","sha256":"7dffd279ac908e5b13bc2cb94dea247a69b291fe6a9cef3d85302bd4241b7d52","target":"log1pmx"}
+diff --git a/support/roundproof/proofs/log1pmx.c b/support/roundproof/proofs/log1pmx.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..afd58cc6d9bc88171d7404048c872fb9b9e28bc0
+--- /dev/null
++++ b/support/roundproof/proofs/log1pmx.c
+@@ -0,0 +1,13 @@
++// Generated by RoundProof. RN only, 0x1p-15f <= u < 0x1p-14f.
++float rp_log1pmx(float u) {
++    double x=u, z=x*x;
++    double y=z*(x*0x1.5552000000000p-2 + (-0.5));
++    unsigned bin=(__builtin_bit_cast(unsigned long long,y)>>13)&65535;
++    if (bin-32768u+346u <= 692u) {
++        double b=({ unsigned long long q; __asm__("movz %0, #21845\nmovk %0, #21845, lsl #16\nmovk %0, #21845, lsl #32\nmovk %0, #16341, lsl #48" : "=r"(q)); __builtin_bit_cast(double,q); });
++        double d=({ unsigned long long q; __asm__("movz %0, #0\nmovk %0, #0, lsl #16\nmovk %0, #0, lsl #32\nmovk %0, #49104, lsl #48" : "=r"(q)); __builtin_bit_cast(double,q); });
++        double e=({ unsigned long long q; __asm__("movz %0, #39322\nmovk %0, #39321, lsl #16\nmovk %0, #39321, lsl #32\nmovk %0, #16329, lsl #48" : "=r"(q)); __builtin_bit_cast(double,q); });
++        y=z*(x*(b+x*(d+x*e)) + (-0.5));
++    }
++    return (float)y;
++}
+diff --git a/support/roundproof/replay.cpp b/support/roundproof/replay.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..314fb9f874b850624210afdd0698af91db27d053
+--- /dev/null
++++ b/support/roundproof/replay.cpp
+@@ -0,0 +1,106 @@
++// RP1 arithmetic checker. All numerical proof operations are integer operations.
++#include <algorithm>
++#include <cstdint>
++#include <iostream>
++#include <vector>
++using U=__uint128_t;
++using I=__int128_t;
++constexpr I one=I(1)<<76;
++constexpr unsigned N=1<<23;
++static void require(bool b){ if(!b){std::cerr<<"failed obligation\n";std::exit(1);} }
++static unsigned width(U x){
++    uint64_t h=x>>64;
++    return h ? 128-__builtin_clzll(h) : x ? 64-__builtin_clzll((uint64_t)x) : 0;
++}
++static U mag(I x){return x<0 ? -x : x;}
++static U rn(U x,unsigned p){
++    int k=int(width(x))-int(p);
++    if(k<=0)return x;
++    U mask=(U(1)<<k)-1;
++    return (x+(mask>>1)+((x>>k)&1))&~mask;
++}
++static I rounded(I x){return x<0 ? -I(rn(-x,53)) : I(rn(x,53));}
++// x=m*2^-38. a,b and result in units 2^-76. Product and sum in 2^-114.
++static I step(I a,unsigned m,I b,bool fused){
++    I v=a*m;
++    I s=rounded((fused?v:rounded(v))+b*(I(1)<<38));
++    require(s%(I(1)<<38)==0);
++    return s/(I(1)<<38);
++}
++// Exactly decode a normal constant with modulus in [2^-8,1).
++static I coeff(uint64_t u){
++    int e=((u>>52)&2047)-1023;
++    require(e>=-8 && e<=-1);
++    I a=I((u&((1ULL<<52)-1))+(1ULL<<52))<<(e+24);
++    return (u>>63)?-a:a;
++}
++// Factor out x^2. Bound the omitted series and truncations by 16 Q76 units.
++static I center(unsigned m,bool logcase){
++    I t=one/2, sum=logcase?-t:t;
++    for(int k=3;k<=7;k++){
++        t=t*m*(logcase?k-1:1)/(I(k)<<38);
++        sum+=(logcase && !(k&1))?-t:t;
++    }
++    return sum;
++}
++struct Block{
++    unsigned slow=0,wrong=0,risk=0;
++    uint64_t maxerr=0,minmargin=UINT64_MAX;
++};
++int main(){
++    // Each process is a fresh session. Only the target enclosures survive a graph change.
++    std::vector<I> refs[2];
++    unsigned l,flags,r;
++    uint64_t ua,ub,ud,ue;
++    while(std::cin>>l>>flags>>r>>ua>>ub>>ud>>ue){
++        require(l<2 && flags<16 && r<=2047);
++        I a=coeff(ua),b=coeff(ub),d=coeff(ud),e=coeff(ue),h=l?-one/2:one/2;
++        require(mag(a-one/(l?3:6))<one/1000 && mag(b-one/(l?3:6))<one/1000);
++        require(mag(d-(l?-one/4:one/24))<one/1000 && mag(e-one/(l?5:120))<one/1000);
++        auto &ref=refs[l];
++        bool reuse=!ref.empty();
++        if(!reuse){
++            ref.resize(N);
++            for(unsigned i=0;i<N;i++)ref[i]=center(i+N,l);
++        }
++        Block blocks[32];
++        for(unsigned i=0;i<N;i++){
++            unsigned m=N+i;
++            U z=uint64_t(m)*m;
++            U low=(mag(ref[i])-16)*z, high=(mag(ref[i])+16)*z;
++            U goal=rn(low,24);
++            require(goal==rn(high,24));
++            // The square is exact. Multiplication by a Q76 factor gives Q152.
++            I f=step(a,m,h,flags&1);
++            require((f<0)==bool(l));
++            U y=rn(z*mag(f),53);
++            unsigned k=width(y)-53;
++            U ulp=U(1)<<k;
++            unsigned tail=(y>>k)&0x1fffffff;
++            unsigned bin=tail>>13;
++            bool slow=unsigned(bin-32768+r)<=2*r;
++            U err=std::max(y>low?y-low:low-y,y>high?y-high:high-y);
++            U dist=U(tail>268435456?tail-268435456:268435456-tail)*ulp;
++            bool risk=dist<=err;
++            Block &s=blocks[i/(N/32)];
++            s.risk+=risk;
++            s.wrong+=rn(y,24)!=goal;
++            s.maxerr=std::max(s.maxerr,uint64_t((err+ulp-1)>>k));
++            if(slow){
++                s.slow++;
++                I g=step(e,m,d,flags&2);
++                g=step(g,m,b,flags&4);
++                g=step(g,m,h,flags&8);
++                require((g<0)==bool(l));
++                y=rn(z*mag(g),53);
++            }else{
++                require(!risk);
++                s.minmargin=std::min(s.minmargin,uint64_t((dist-err)>>k));
++            }
++            require(rn(y,24)==goal);
++        }
++        std::cout<<reuse;
++        for(auto s:blocks)std::cout<<" "<<s.slow<<" "<<s.wrong<<" "<<s.risk<<" "<<s.maxerr<<" "<<s.minmargin;
++        std::cout<<std::endl;
++    }
++}
+diff --git a/support/roundproof/results/bench-repeat.csv b/support/roundproof/results/bench-repeat.csv
+new file mode 100644
+index 0000000000000000000000000000000000000000..0b7f7f421cfc99c60b68c89fa9cfb5bfb1203b1c
+--- /dev/null
++++ b/support/roundproof/results/bench-repeat.csv
+@@ -0,0 +1,16 @@
++target,method,errors,first_bad_bits,ns_independent,ns_chain
++log1pmx,control,0,00000000,1.852,6.599
++log1pmx,RP-fast,0,00000000,2.821,15.502
++log1pmx,RP-off,0,00000000,2.569,27.228
++log1pmx,always-quintic,0,00000000,2.642,18.762
++log1pmx,Apple-f32,8388399,38000000,7.853,30.086
++log1pmx,Apple-f64,353,3800181b,11.327,39.545
++log1pmx,CORE-f32,8388399,38000000,7.239,24.829
++log1pmx,atanh-series,0,00000000,4.840,34.199
++expm1mx,control,0,00000000,1.540,6.760
++expm1mx,RP-fast,0,00000000,2.268,14.889
++expm1mx,RP-off,0,00000000,2.558,14.647
++expm1mx,always-quintic,0,00000000,2.359,18.305
++expm1mx,Apple-f32,8388399,38000000,4.914,16.259
++expm1mx,Apple-f64,349,38000423,6.494,28.170
++expm1mx,CORE-f32,8388399,38000000,7.419,39.794
+diff --git a/support/roundproof/results/bench.csv b/support/roundproof/results/bench.csv
+new file mode 100644
+index 0000000000000000000000000000000000000000..e5250e35d6428d9354b3e40f9f05c4c88add6ee1
+--- /dev/null
++++ b/support/roundproof/results/bench.csv
+@@ -0,0 +1,16 @@
++target,method,errors,first_bad_bits,ns_independent,ns_chain
++log1pmx,control,0,00000000,1.412,6.540
++log1pmx,RP-fast,0,00000000,1.889,12.619
++log1pmx,RP-off,0,00000000,1.924,13.103
++log1pmx,always-quintic,0,00000000,1.723,14.894
++log1pmx,Apple-f32,8388399,38000000,4.212,25.318
++log1pmx,Apple-f64,353,3800181b,6.348,31.707
++log1pmx,CORE-f32,8388399,38000000,6.403,21.657
++log1pmx,atanh-series,0,00000000,4.505,32.248
++expm1mx,control,0,00000000,1.289,6.547
++expm1mx,RP-fast,0,00000000,1.962,13.567
++expm1mx,RP-off,0,00000000,2.135,14.147
++expm1mx,always-quintic,0,00000000,2.357,16.232
++expm1mx,Apple-f32,8388399,38000000,5.471,16.323
++expm1mx,Apple-f64,349,38000423,6.468,44.681
++expm1mx,CORE-f32,8388399,38000000,6.017,25.957
+diff --git a/support/roundproof/results/freeze.sha256 b/support/roundproof/results/freeze.sha256
+new file mode 100644
+index 0000000000000000000000000000000000000000..89acf8e6cb4f73008a07bb763aead17b2ef62ef9
+--- /dev/null
++++ b/support/roundproof/results/freeze.sha256
+@@ -0,0 +1,9 @@
++f9591d054747e68d8565cadabe643389706849d27534fe17758d12f06c975c7f  FORMAT.md
++b8b680305322db27064b7ddb79c930f33f5c6c2cd60dbc24803b581bb0ee1dea  check.py
++07371b0312dbf82ea4e876e157cdeb8fe2a12e1e0646de0b60830616a18c6b1d  replay.cpp
++2738d5631f17ae663838eb0a3ce74d2e91219fe05b9c3f44305a0b38db4d926a  generate.py
++49b98ca30177ba24da51b235c4bbe8f0be572291d625500f43f63e79a03e9a0d  proofs/log1pmx-fast.bin
++1c68b78c4a655a34c0804c1dd8fbacea1d8feb4e9b9d0ca8a6ba7faf15b680bc  proofs/log1pmx-fast.json
++7dffd279ac908e5b13bc2cb94dea247a69b291fe6a9cef3d85302bd4241b7d52  proofs/log1pmx-off.bin
++acbd35a784584d74d90ca9807f8d993551baf37063b87fee8d5279d2b58727ee  proofs/log1pmx-off.json
++ffc1a1aef7b5d82dffe494aae30ff47056e6e26d853d07eda311b1ee3bd15d28  proofs/log1pmx.c
+diff --git a/support/roundproof/results/frozen/check.py b/support/roundproof/results/frozen/check.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..2bd930cbcf5278714e258ed6e2ebe08f798ab1e4
+--- /dev/null
++++ b/support/roundproof/results/frozen/check.py
+@@ -0,0 +1,153 @@
++"""Standalone RP1 verifier. Requires a trusted local build of replay.cpp."""
++import hashlib
++import json
++from pathlib import Path
++import struct
++import subprocess
++import sys
++import time
++
++def need(v, msg='unsupported instruction graph'):
++    if not v:
++        raise ValueError(msg)
++
++def decode(code, name):
++    need(name in ('log1pmx','expm1mx'), 'target')
++    need(len(code)%4==0 and 100<=len(code)<=192, 'extent')
++    words=[v for v, in struct.iter_unpack('<I',code)]
++    half=0xbfe0000000000000 if name=='log1pmx' else 0x3fe0000000000000
++    # Symbolically execute both straight-line paths. No uninitialized register reads.
++    fp,reg={},{}
++    x='x'
++    square=('*',x,x)
++    guard=None
++    def ins(w):
++        rd,n,m,j=w&31,(w>>5)&31,(w>>16)&31,(w>>10)&31
++        imm=(w>>5)&65535
++        shift=((w>>21)&3)*16
++        if w&0xff800000 in (0xd2800000,0xf2800000):
++            need(rd<16)
++            prev=reg[rd] if w&0x20000000 else 0
++            need(type(prev)==int)
++            reg[rd]=(prev&~(65535<<shift))|(imm<<shift)
++            return
++        need(rd<8)
++        if w&~31==0x1e22c000: # fcvt Dd,S0
++            need(0 not in fp)
++            fp[rd]=x
++        elif w&~1023==0x9e670000:
++            need(type(reg[n])==int)
++            fp[rd]=reg[n]
++        elif w&~31 in (0x1e7c1000,0x1e6c1000):
++            fp[rd]=0xbfe0000000000000 if w&0x100000 else 0x3fe0000000000000
++        elif w&0xffe0fc00==0x1e600800:
++            fp[rd]=('*',fp[n],fp[m])
++        elif w&0xffe0fc00==0x1e602800:
++            fp[rd]=('+',fp[n],fp[m])
++        elif w&0xffe08000==0x1f400000:
++            fp[rd]=('f',fp[n],fp[m],fp[j])
++        else:
++            raise ValueError(f'unsupported opcode {w:08x}')
++
++    def other(a,b,p):
++        need(a==p or b==p)
++        return b if a==p else a
++
++    def product(v,p):
++        need(isinstance(v,tuple) and v[0]=='*')
++        return other(v[1],v[2],p)
++
++    def stage(v):
++        need(isinstance(v,tuple))
++        if v[0]=='f':
++            return other(v[1],v[2],x),v[3],1
++        need(v[0]=='+')
++        a,b=v[1:]
++        if type(a)==int:
++            a,b=b,a
++        return product(a,x),b,0
++
++    i=0
++    while words[i]&~1023!=0x9e660000:
++        ins(words[i])
++        i+=1
++    transfer,shift,offset,add,cmp_,branch=words[i:i+6]
++    src=(transfer>>5)&31
++    fast=fp[src]
++    reg1=transfer&31
++    reg2=shift&31
++    reg3=offset&31
++    reg4=add&31
++    need(max(reg1,reg2,reg3,reg4)<16 and reg2!=reg3)
++    need(offset&0xffe00000==0x12800000) # MOVN W
++    r=32767-((offset>>5)&65535)
++    need(0<=r<=2047)
++    # LSR #13 + ADD UXTH, or UBFX #13,#16 + ADD
++    need((shift==0x530d7c00+(reg1<<5)+reg2 and
++          add==0x0b202000+(reg2<<16)+(reg3<<5)+reg4) or
++         (shift==0x530d7000+(reg1<<5)+reg2 and
++          add in (0x0b000000+(reg2<<16)+(reg3<<5)+reg4,
++                  0x0b000000+(reg3<<16)+(reg2<<5)+reg4)))
++    need(cmp_==0x7100001f+(reg4<<5)+(2*r<<10))
++    need(branch==0x54000008+((len(words)-2-i-5)<<5),'branch')
++    need(words[-2]==0x1e624000+(src<<5) and words[-1]==0xd65f03c0,'exit')
++    for t in (reg1,reg2,reg3,reg4):
++        reg.pop(t,None)
++    a,h,f0=stage(product(fast,square))
++    need(h==half)
++    for w in words[i+6:-2]:
++        ins(w)
++    v,h,f3=stage(product(fp[src],square))
++    need(h==half)
++    v,b,f2=stage(v)
++    e,d,f1=stage(v)
++    need(all(type(c)==int for c in (a,b,d,e)))
++    flags=f0+2*f1+4*f2+8*f3
++    need(len(words)==39-flags.bit_count())
++    return [int(name=='log1pmx'),flags,r,a,b,d,e]
++
++class Session:
++    def __init__(self):
++        self.cache={}
++        self.p=subprocess.Popen([Path(__file__).resolve().parent/'work/replay'],
++                                stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
++
++    def close(self):
++        self.p.stdin.close()
++        need(self.p.wait()==0,'replay failed')
++
++    def prove(self,code,name):
++        graph=decode(code,name)
++        key=tuple(graph)
++        reuse='graph'
++        if key not in self.cache:
++            print(*graph,file=self.p.stdin,flush=True)
++            result=list(map(int,self.p.stdout.readline().split()))
++            need(len(result)==161,'numerical obligation')
++            reuse='enclosures' if result[0] else 'none'
++            self.cache[key]=[result[j:j+5] for j in range(1,161,5)]
++        return dict(format='RP1',target=name,abi='A64-LE-RN',lo='38000000',end='38800000',
++                    sha256=hashlib.sha256(code).hexdigest(),graph=graph,blocks=self.cache[key]),reuse
++
++def canonical(c):
++    return (json.dumps(c,sort_keys=True,separators=(',',':'))+'\n').encode()
++
++def verify(session,name,raw,cert):
++    proof,reuse=session.prove(raw,name)
++    need(canonical(proof)==cert,'certificate mismatch')
++    return reuse
++
++if __name__=='__main__':
++    if len(sys.argv)<4 or len(sys.argv)%3!=1:
++        sys.exit('usage: python3 check.py TARGET FILE.bin FILE.json [TARGET FILE.bin FILE.json ...]')
++    session=Session()
++    try:
++        for i in range(1,len(sys.argv),3):
++            name,raw,cert=sys.argv[i:i+3]
++            start=time.perf_counter()
++            reuse=verify(session,name,Path(raw).read_bytes(),Path(cert).read_bytes())
++            print('PASS',raw,'reuse',reuse,'seconds',round(time.perf_counter()-start,6))
++    except Exception as e:
++        sys.exit(f'REJECT {e}')
++    finally:
++        session.close()
+diff --git a/support/roundproof/results/matrix.txt b/support/roundproof/results/matrix.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..713fc062f4e366699ba72f47750f2748278364d3
+--- /dev/null
++++ b/support/roundproof/results/matrix.txt
+@@ -0,0 +1,32 @@
++Apple clang version 21.0.0 (clang-2100.4.1.1)
++Target: arm64-apple-darwin27.2.0
++Thread model: posix
++InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
++log1pmx fast apple-m1 140 49b98ca30177ba24da51b235c4bbe8f0be572291d625500f43f63e79a03e9a0d PASS none identical
++log1pmx fast armv8 140 5836a52b77f5b90f98670df47d11f96aa3c31a848d5bd3311301456658bb35fe REJECT unsupported instruction graph
++LLVM (22, 1, 0)
++log1pmx fast llvm22 140 49b98ca30177ba24da51b235c4bbe8f0be572291d625500f43f63e79a03e9a0d PASS graph identical
++log1pmx fast O0 312 536758a6eb95c734a8fa6d9f3a296904cb37ac2f385d1ef35f6f41906e95e1c5 REJECT extent
++log1pmx fast outlined 192 3ffe9b7d07f031aaa0f900dd1cee5173f16ad6fff96214b7b651237f2822ac8d REJECT branch
++log1pmx fast AArch64 Linux ELF text only 140 5836a52b77f5b90f98670df47d11f96aa3c31a848d5bd3311301456658bb35fe REJECT unsupported instruction graph
++log1pmx off apple-m1 156 7dffd279ac908e5b13bc2cb94dea247a69b291fe6a9cef3d85302bd4241b7d52 PASS enclosures identical
++log1pmx off armv8 156 fe3331957dd6f8002ed52602d02f38c4681f7ce3d9180cbf2064d04cb748efbb REJECT unsupported instruction graph
++LLVM (22, 1, 0)
++log1pmx off llvm22 156 7dffd279ac908e5b13bc2cb94dea247a69b291fe6a9cef3d85302bd4241b7d52 PASS graph identical
++log1pmx off O0 312 536758a6eb95c734a8fa6d9f3a296904cb37ac2f385d1ef35f6f41906e95e1c5 REJECT extent
++log1pmx off outlined 208 60abda47ac9822af7395ea45b00b6c846a6d6b3c9ceafc0dfa694c081b1b2ce3 REJECT extent
++log1pmx off AArch64 Linux ELF text only 156 fe3331957dd6f8002ed52602d02f38c4681f7ce3d9180cbf2064d04cb748efbb REJECT unsupported instruction graph
++expm1mx fast apple-m1 140 311e692143d4b3c3e581534e128bd5c48087c1d4c492ada44498c251a9dc6c66 PASS none identical
++expm1mx fast armv8 140 d4e7e372cb1b3f1a033bcea4012fc3bf276d36ba6c05dd72fffa897453d3b401 REJECT unsupported instruction graph
++LLVM (22, 1, 0)
++expm1mx fast llvm22 140 311e692143d4b3c3e581534e128bd5c48087c1d4c492ada44498c251a9dc6c66 PASS graph identical
++expm1mx fast O0 312 813957011a5a080e62ff3caf9f01cab1ff9b9ab6f1f12ea5f9a7a66fbff60d07 REJECT extent
++expm1mx fast outlined 192 6886d61464e2fe63e0db25b64304e03e48dcd174a14f52aa93340503d7a621c7 REJECT branch
++expm1mx fast AArch64 Linux ELF text only 140 d4e7e372cb1b3f1a033bcea4012fc3bf276d36ba6c05dd72fffa897453d3b401 REJECT unsupported instruction graph
++expm1mx off apple-m1 156 a3fe6f4487b80f65393345061f5055bbb627e0932bbc03ba126e94094f60b95b PASS enclosures identical
++expm1mx off armv8 156 3c74e8332c349f68f952180fc3f9faf35fee2d73be2c59debaea7645ca801aed REJECT unsupported instruction graph
++LLVM (22, 1, 0)
++expm1mx off llvm22 156 a3fe6f4487b80f65393345061f5055bbb627e0932bbc03ba126e94094f60b95b PASS graph identical
++expm1mx off O0 312 813957011a5a080e62ff3caf9f01cab1ff9b9ab6f1f12ea5f9a7a66fbff60d07 REJECT extent
++expm1mx off outlined 208 86120cff5ca005ec09e8ad450660ca452033f1fb8977bba42af6c3ada400f4b6 REJECT extent
++expm1mx off AArch64 Linux ELF text only 156 3c74e8332c349f68f952180fc3f9faf35fee2d73be2c59debaea7645ca801aed REJECT unsupported instruction graph
+diff --git a/support/roundproof/results/mpfr.txt b/support/roundproof/results/mpfr.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..f828fe843de13f3b4b780a8a164c746a369ccb62
+--- /dev/null
++++ b/support/roundproof/results/mpfr.txt
+@@ -0,0 +1,16 @@
++MPFR 2.4.2 log1pmx [0,2097152) resolved
++MPFR 2.4.2 log1pmx [4194304,6291456) resolved
++MPFR 2.4.2 log1pmx [6291456,8388608) resolved
++MPFR 2.4.2 log1pmx [2097152,4194304) resolved
++9b091d2f5cfc0081d3275766f2dce683454c9d568127ce2fce8dd607f9161eaa  work/log1pmx.oracle
++real 112.56
++user 202.59
++sys 4.33
++MPFR 2.4.2 expm1mx [0,2097152) resolved
++MPFR 2.4.2 expm1mx [4194304,6291456) resolved
++MPFR 2.4.2 expm1mx [2097152,4194304) resolved
++MPFR 2.4.2 expm1mx [6291456,8388608) resolved
++001208119a49d54faa4fcbe7563baaba0062f7f9c84c3f32ad4740b9bd87a48f  work/expm1mx.oracle
++real 30.37
++user 52.25
++sys 1.28
+diff --git a/support/roundproof/results/oracles.sha256 b/support/roundproof/results/oracles.sha256
+new file mode 100644
+index 0000000000000000000000000000000000000000..084b362baf2a25aabb63fcee7b4ac0aa1954bf57
+--- /dev/null
++++ b/support/roundproof/results/oracles.sha256
+@@ -0,0 +1,2 @@
++001208119a49d54faa4fcbe7563baaba0062f7f9c84c3f32ad4740b9bd87a48f  work/expm1mx.oracle
++9b091d2f5cfc0081d3275766f2dce683454c9d568127ce2fce8dd607f9161eaa  work/log1pmx.oracle
+diff --git a/support/roundproof/results/timing.txt b/support/roundproof/results/timing.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..8e6601a0e6a5471a03634f83c00171fc93685d9f
+--- /dev/null
++++ b/support/roundproof/results/timing.txt
+@@ -0,0 +1,8 @@
++log1pmx cold-fast 0.473137 [0.473137, 0.4168678, 0.5933238, 0.4752736, 0.4195418]
++log1pmx changed-off 0.3608138 [0.4032157, 0.3248644, 0.3592432, 0.4805856, 0.3608138]
++log1pmx same-off 9.25e-05 [0.0001592, 8.68e-05, 8.35e-05, 0.0001157, 9.25e-05]
++log1pmx full-off 0.6114904 [0.6833122, 0.5543469, 0.5681656, 0.8127219, 0.6114904]
++expm1mx cold-fast 0.4388318 [0.4452809, 0.4388318, 0.3551665, 0.3400749, 0.4858797]
++expm1mx changed-off 0.3565513 [0.3599773, 0.3565513, 0.3229159, 0.355261, 0.429202]
++expm1mx same-off 9.55e-05 [9.61e-05, 9.55e-05, 8.71e-05, 8.74e-05, 0.0001433]
++expm1mx full-off 0.6047358 [0.6750972, 0.5515858, 0.530396, 0.6047358, 0.7194284]

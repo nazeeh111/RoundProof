@@ -1,0 +1,54 @@
+mkdir -p work
+c++ -O3 -std=c++17 -Wall -Wextra replay.cpp -o work/replay
+python3 check.py log1pmx proofs/log1pmx-fast.bin proofs/log1pmx-fast.json \
+	 log1pmx proofs/log1pmx-off.bin proofs/log1pmx-off.json \
+	 expm1mx proofs/expm1mx-fast.bin proofs/expm1mx-fast.json \
+	 expm1mx proofs/expm1mx-off.bin proofs/expm1mx-off.json
+PASS proofs/log1pmx-fast.bin reuse none seconds 0.793345
+PASS proofs/log1pmx-off.bin reuse enclosures seconds 0.61627
+PASS proofs/expm1mx-fast.bin reuse none seconds 1.050904
+PASS proofs/expm1mx-off.bin reuse enclosures seconds 0.681962
+python3 negative.py
+failed obligation
+failed obligation
+failed obligation
+failed obligation
+REJECT mutable-alias certificate mismatch
+REJECT coverage certificate mismatch
+REJECT mode certificate mismatch
+REJECT identity certificate mismatch
+REJECT domain certificate mismatch
+REJECT flags certificate mismatch
+REJECT stale-after-contraction certificate mismatch
+REJECT duplicate-key certificate mismatch
+REJECT call unsupported opcode 94000000
+REJECT return exit
+REJECT branch branch
+REJECT alias unsupported instruction graph
+REJECT fmsub unsupported opcode 1f438803
+REJECT load unsupported opcode f9400000
+REJECT bad-source 4
+REJECT radius-zero numerical obligation
+REJECT slow-coefficient numerical obligation
+REJECT mutable-alias certificate mismatch
+REJECT coverage certificate mismatch
+REJECT mode certificate mismatch
+REJECT identity certificate mismatch
+REJECT domain certificate mismatch
+REJECT flags certificate mismatch
+REJECT stale-after-contraction certificate mismatch
+REJECT duplicate-key certificate mismatch
+REJECT call unsupported opcode 94000000
+REJECT return exit
+REJECT branch branch
+REJECT alias unsupported instruction graph
+REJECT fmsub unsupported opcode 1f438803
+REJECT load unsupported opcode f9400000
+REJECT bad-source 4
+REJECT radius-zero numerical obligation
+REJECT slow-coefficient numerical obligation
+python3 livecheck.py
+PASS loaded log1pmx-fast none
+PASS loaded log1pmx-off enclosures
+PASS loaded expm1mx-fast none
+PASS loaded expm1mx-off enclosures

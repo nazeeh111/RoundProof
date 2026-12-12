@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.bin binary
+*.patch -text -diff
+vendor/*.c linguist-vendored
+proofs/*.c linguist-generated
+results/frozen/* linguist-generated

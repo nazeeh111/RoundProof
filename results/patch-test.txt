@@ -1,0 +1,62 @@
+sed 's|  check.py$|  results/frozen/check.py|' results/freeze.sha256 | shasum -c -
+FORMAT.md: OK
+results/frozen/check.py: OK
+replay.cpp: OK
+generate.py: OK
+proofs/log1pmx-fast.bin: OK
+proofs/log1pmx-fast.json: OK
+proofs/log1pmx-off.bin: OK
+proofs/log1pmx-off.json: OK
+proofs/log1pmx.c: OK
+mkdir -p work
+c++ -O3 -std=c++17 -Wall -Wextra replay.cpp -o work/replay
+python3 check.py log1pmx proofs/log1pmx-fast.bin proofs/log1pmx-fast.json \
+	 log1pmx proofs/log1pmx-off.bin proofs/log1pmx-off.json \
+	 expm1mx proofs/expm1mx-fast.bin proofs/expm1mx-fast.json \
+	 expm1mx proofs/expm1mx-off.bin proofs/expm1mx-off.json
+PASS proofs/log1pmx-fast.bin reuse none seconds 1.420291
+PASS proofs/log1pmx-off.bin reuse enclosures seconds 1.509226
+PASS proofs/expm1mx-fast.bin reuse none seconds 1.491769
+PASS proofs/expm1mx-off.bin reuse enclosures seconds 1.332062
+python3 negative.py
+PASS  rejected mutable-alias certificate mismatch
+PASS  rejected coverage certificate mismatch
+PASS  rejected mode certificate mismatch
+PASS  rejected identity certificate mismatch
+PASS  rejected domain certificate mismatch
+PASS  rejected flags certificate mismatch
+PASS  rejected stale-after-contraction certificate mismatch
+PASS  rejected duplicate-key certificate mismatch
+PASS  rejected call unsupported opcode 94000000
+PASS  rejected return exit
+PASS  rejected branch branch
+PASS  rejected alias unsupported instruction graph
+PASS  rejected fmsub unsupported opcode 1f438803
+PASS  rejected load unsupported opcode f9400000
+PASS  rejected bad-source 4
+PASS  rejected radius-zero numerical obligation
+PASS  rejected slow-coefficient numerical obligation
+PASS  rejected mutable-alias certificate mismatch
+PASS  rejected coverage certificate mismatch
+PASS  rejected mode certificate mismatch
+PASS  rejected identity certificate mismatch
+PASS  rejected domain certificate mismatch
+PASS  rejected flags certificate mismatch
+PASS  rejected stale-after-contraction certificate mismatch
+PASS  rejected duplicate-key certificate mismatch
+PASS  rejected call unsupported opcode 94000000
+PASS  rejected return exit
+PASS  rejected branch branch
+PASS  rejected alias unsupported instruction graph
+PASS  rejected fmsub unsupported opcode 1f438803
+PASS  rejected load unsupported opcode f9400000
+PASS  rejected bad-source 4
+PASS  rejected radius-zero numerical obligation
+PASS  rejected slow-coefficient numerical obligation
+PASS  34 negative tests
+python3 livecheck.py
+PASS loaded log1pmx-fast none
+PASS loaded log1pmx-off enclosures
+PASS loaded expm1mx-fast none
+PASS loaded expm1mx-off enclosures
+Forward application, native checks, benchmark link and reverse check passed.

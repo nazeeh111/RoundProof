@@ -1,0 +1,16 @@
+target,method,errors,first_bad_bits,ns_independent,ns_chain
+log1pmx,control,0,00000000,1.852,6.599
+log1pmx,RP-fast,0,00000000,2.821,15.502
+log1pmx,RP-off,0,00000000,2.569,27.228
+log1pmx,always-quintic,0,00000000,2.642,18.762
+log1pmx,Apple-f32,8388399,38000000,7.853,30.086
+log1pmx,Apple-f64,353,3800181b,11.327,39.545
+log1pmx,CORE-f32,8388399,38000000,7.239,24.829
+log1pmx,atanh-series,0,00000000,4.840,34.199
+expm1mx,control,0,00000000,1.540,6.760
+expm1mx,RP-fast,0,00000000,2.268,14.889
+expm1mx,RP-off,0,00000000,2.558,14.647
+expm1mx,always-quintic,0,00000000,2.359,18.305
+expm1mx,Apple-f32,8388399,38000000,4.914,16.259
+expm1mx,Apple-f64,349,38000423,6.494,28.170
+expm1mx,CORE-f32,8388399,38000000,7.419,39.794

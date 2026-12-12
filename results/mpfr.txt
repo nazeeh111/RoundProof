@@ -1,0 +1,16 @@
+MPFR 2.4.2 log1pmx [0,2097152) resolved
+MPFR 2.4.2 log1pmx [4194304,6291456) resolved
+MPFR 2.4.2 log1pmx [6291456,8388608) resolved
+MPFR 2.4.2 log1pmx [2097152,4194304) resolved
+9b091d2f5cfc0081d3275766f2dce683454c9d568127ce2fce8dd607f9161eaa  work/log1pmx.oracle
+real 112.56
+user 202.59
+sys 4.33
+MPFR 2.4.2 expm1mx [0,2097152) resolved
+MPFR 2.4.2 expm1mx [4194304,6291456) resolved
+MPFR 2.4.2 expm1mx [2097152,4194304) resolved
+MPFR 2.4.2 expm1mx [6291456,8388608) resolved
+001208119a49d54faa4fcbe7563baaba0062f7f9c84c3f32ad4740b9bd87a48f  work/expm1mx.oracle
+real 30.37
+user 52.25
+sys 1.28

@@ -1,0 +1,22 @@
+name: Replay RP1
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify frozen inputs and replay each certificate
+        run: make -B CXX=${{ matrix.compiler }} freeze verify
+      - name: Exercise the midpoint example
+        run: |
+          make demo | tee trace.txt
+          grep -Fx 'Path        quintic fallback' trace.txt
+          grep -Fx 'Return      0xb0000a9d' trace.txt

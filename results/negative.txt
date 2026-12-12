@@ -1,0 +1,38 @@
+failed obligation
+failed obligation
+failed obligation
+failed obligation
+REJECT mutable-alias certificate mismatch
+REJECT coverage certificate mismatch
+REJECT mode certificate mismatch
+REJECT identity certificate mismatch
+REJECT domain certificate mismatch
+REJECT flags certificate mismatch
+REJECT stale-after-contraction certificate mismatch
+REJECT duplicate-key certificate mismatch
+REJECT call unsupported opcode 94000000
+REJECT return exit
+REJECT branch branch
+REJECT alias unsupported instruction graph
+REJECT fmsub unsupported opcode 1f438803
+REJECT load unsupported opcode f9400000
+REJECT bad-source 4
+REJECT radius-zero numerical obligation
+REJECT slow-coefficient numerical obligation
+REJECT mutable-alias certificate mismatch
+REJECT coverage certificate mismatch
+REJECT mode certificate mismatch
+REJECT identity certificate mismatch
+REJECT domain certificate mismatch
+REJECT flags certificate mismatch
+REJECT stale-after-contraction certificate mismatch
+REJECT duplicate-key certificate mismatch
+REJECT call unsupported opcode 94000000
+REJECT return exit
+REJECT branch branch
+REJECT alias unsupported instruction graph
+REJECT fmsub unsupported opcode 1f438803
+REJECT load unsupported opcode f9400000
+REJECT bad-source 4
+REJECT radius-zero numerical obligation
+REJECT slow-coefficient numerical obligation

@@ -1,0 +1,6 @@
+/work/
+__pycache__/
+.stackplus-review/
+.DS_Store
+
+/RoundProof-*.zip

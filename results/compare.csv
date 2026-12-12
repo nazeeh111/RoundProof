@@ -1,0 +1,3 @@
+target,always_quintic_errors,taylor_cubic_errors,guard_radius,guard_count
+log1pmx,0,116892,2048,525142
+expm1mx,0,19581,342,88239
