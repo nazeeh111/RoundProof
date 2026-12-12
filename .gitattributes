@@ -8,3 +8,8 @@ results/frozen/* linguist-generated
 *.gz binary
 fixtures/*.bin binary
 proofs/tight/*.c linguist-generated
+*.ttf binary
+*.png binary
+explorer/font/* linguist-vendored
+docs/index.html linguist-generated
+docs/*.svg linguist-generated

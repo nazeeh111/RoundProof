@@ -102,3 +102,13 @@ patch-check:
 .PHONY: record
 record: native
 	python3 capture.py
+
+.PHONY: explorer check-explorer
+explorer:
+	python3 explorer/build.py
+	node explorer/art.cjs
+
+check-explorer:
+	python3 explorer/build.py --check
+	node explorer/art.cjs --check
+	node explorer/test.cjs

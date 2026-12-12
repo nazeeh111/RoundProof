@@ -1,22 +1,83 @@
 name: Replay RP1
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   replay:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
         compiler: [g++, clang++]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Verify frozen inputs and replay each certificate
         run: make -B CXX=${{ matrix.compiler }} freeze verify offline-change
       - name: Exercise the midpoint example
         run: |
-          make demo | tee trace.txt
-          grep -Fx 'Path        quintic fallback' trace.txt
-          grep -Fx 'Return      0xb0000a9d' trace.txt
+          make demo | tee work/trace.txt
+          grep -Fx 'Path        quintic fallback' work/trace.txt
+          grep -Fx 'Return      0xb0000a9d' work/trace.txt
+      - name: Check patch reconstruction and application
+        if: matrix.compiler == 'g++'
+        run: make patch-check
+
+  references:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install MPFR headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmpfr-dev pkg-config
+      - name: Regenerate both complete reference streams
+        run: |
+          ORACLE_BITS=192 make oracles
+          shasum -c results/oracles.sha256
+          make rational
+          cmp work/log1pmx.oracle work/rational/log1pmx.oracle
+          cmp work/expm1mx.oracle work/rational/expm1mx.oracle
+      - name: Compare explorer traces against MPFR
+        run: node explorer/test.cjs --oracles
+
+  explorer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Reconcile evidence and check the generated site
+        run: make evidence check-explorer
+      - name: Exercise all views in offline Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/roundproof-browser" --ignore-scripts --no-fund --no-audit playwright-core@1.55.1
+          NODE_PATH="$RUNNER_TEMP/roundproof-browser/node_modules" node explorer/browser-test.cjs
+      - name: Preserve screen captures
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: explorer-screens
+          path: work/screens/*.png
+          if-no-files-found: error
+          retention-days: 7

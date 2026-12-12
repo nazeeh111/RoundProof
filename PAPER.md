@@ -52,7 +52,7 @@ The clocks are separate because scheduling inflated wall times substantially.
 
 The 160-bit repeat used the original oracle at revision
 `b58f5d56d5da82225fe86708d06b338744dc9ffb`, where precision was a
-literal in the initializer. The current [oracle](oracle.c) reports its precision. The standard new build uses
+literal in the initializer. A [further run](results/mpfr-legacy.txt) with the current [oracle](oracle.c) records its 160-bit precision and reproduces both hashes. The standard new build uses
 MPFR headers and rounds MPFR endpoints directly to binary32. Set
 `ORACLE_BITS=192` for the higher precision run. Two optional reproduction
 paths use the exact LP64 library layouts present on the experiment host.

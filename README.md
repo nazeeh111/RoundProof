@@ -1,11 +1,21 @@
 # RoundProof
 
-**Check the instructions that round the answer.** RoundProof generates
-short binary32 residual kernels, reads back their AArch64 entry bytes,
-and certifies every return in one input binade. A standalone checker
-reconstructs the arithmetic and branch directly from those bytes.
+**Correct rounding, checked against the compiled instructions.** RoundProof
+generates two small AArch64 kernels for binary32 residuals. Its standalone
+checker reads the entry bytes, reconstructs the arithmetic and guard, and
+verifies the result for every input in the stated range.
 
-[Technical paper](output/pdf/kernel-certificates.pdf) · [arXiv source](output/pdf/arxiv-source.tar.gz) · [Proofs](proofs/tight/) · [CORE-MATH patch](PATCH.md)
+[**Open the proof explorer**](https://nazeeh111.github.io/RoundProof/) · [Paper](output/pdf/kernel-certificates.pdf) · [arXiv source](output/pdf/arxiv-source.tar.gz) · [Certificates](proofs/tight/) · [CORE-MATH patch](PATCH.md)
+
+[![For log1pmx at 0x380005a4, the cubic is 41 bins past the midpoint. The guard catches it and corrects the output from 0xb0000a9e to 0xb0000a9d.](docs/cover.svg)](https://nazeeh111.github.io/RoundProof/#inspect?target=log1pmx&style=tight&mode=fast&x=0x380005a4)
+
+[Try skipping this fallback](https://nazeeh111.github.io/RoundProof/#inspect?target=log1pmx&style=tight&mode=fast&x=0x380005a4&r=40)
+to see a one-ULP error. Then inspect the
+[32 proof blocks](https://nazeeh111.github.io/RoundProof/#coverage),
+[measured performance](https://nazeeh111.github.io/RoundProof/#speed)
+or [matching entry bytes](https://nazeeh111.github.io/RoundProof/#proof).
+The [offline explorer](explorer/) models one input at a time.
+Run the checker below for an exhaustive result.
 
 ## Scope
 
@@ -27,13 +37,15 @@ binary32 conversion. A [separate witness check](GRID.md) proves the
 smallest admissible symmetric radius on the specified 161-point
 coefficient grid. Throughput depends on the caller and machine.
 
-## Verify without running a kernel
+## Replay from a clean checkout
 
 Use Python 3.10+, Make, a SHA-256 capable `shasum`, and a Clang or GCC
 C++17 compiler with 128-bit integers. Allow about 300 MiB for a
 two-target session. Build the integer checker from reviewed source.
 
 ```sh
+git clone https://github.com/nazeeh111/RoundProof.git
+cd RoundProof
 make -B freeze verify
 make offline-change
 make demo
@@ -55,9 +67,11 @@ The generic Arm body is still 140 bytes, but a guard instruction moved.
 The unoptimized body is too long. The wrapper succeeds only when the
 standalone checker fails as expected.
 
-## Follow one bit
+## Trace a correction
 
 `make demo` traces the original sampled log design after full replay.
+Its guard differs from the minimum-radius design in the illustration.
+Both correct the same input.
 
 ```text
 PASS  log1pmx / fast / input 0x380005a4
@@ -97,6 +111,7 @@ Other experiments have separate prerequisites.
 | `make rational` | Independent exhaustive integer reference streams under `work/rational`. |
 | `make lemmas` | Three local SMT checks and their negative controls with Z3. |
 | `make evidence` | Reconcile evidence files, timing medians, input hashes and paper tables. |
+| `make check-explorer` | Check the generated offline page, cover and 69,008 one-input traces with Node 20+. |
 | `make paper` | Build the source archive and compile its extracted contents with pdfLaTeX or Tectonic. |
 
 `CROSS_CC` and `Z3` may point to specific executables. `make bench` runs
@@ -120,5 +135,6 @@ an accepted body. Execution outside that extent is beyond the guarantee.
 The checker has no machine-checked soundness proof.
 
 The original code is MIT licensed. [Vendored CORE-MATH files](vendor/)
-retain their own notices. The patch is a local proposal with no confirmed
-upstream acceptance.
+retain their own notices. [Public Sans](explorer/font/OFL.txt) is
+distributed under the SIL Open Font License. The patch is a proposal.
+Upstream acceptance has not been confirmed.

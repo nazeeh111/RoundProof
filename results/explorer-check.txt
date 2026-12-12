@@ -1,0 +1,9 @@
+PASS expm1mx/sampled/fast 8626 inputs
+PASS expm1mx/sampled/off 8626 inputs
+PASS expm1mx/tight/fast 8626 inputs
+PASS expm1mx/tight/off 8626 inputs
+PASS log1pmx/sampled/fast 8626 inputs
+PASS log1pmx/sampled/off 8626 inputs
+PASS log1pmx/tight/fast 8626 inputs
+PASS log1pmx/tight/off 8626 inputs
+PASS 69008 one-input traces against MPFR streams
