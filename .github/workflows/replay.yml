@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      gallery:
+        description: 'Include a self-contained browser gallery in the review log'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -73,11 +78,35 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/roundproof-browser" --ignore-scripts --no-fund --no-audit playwright-core@1.55.1
           NODE_PATH="$RUNNER_TEMP/roundproof-browser/node_modules" node explorer/browser-test.cjs
+      - name: Build a portable visual review
+        if: always()
+        run: python3 explorer/report.py > work/screens/review.html
+      - name: Show review HTML for manual inspection
+        if: inputs.gallery && github.event_name == 'workflow_dispatch'
+        run: |
+          echo '::group::Browser gallery HTML'
+          cat work/screens/review.html
+          echo '::endgroup::'
       - name: Preserve screen captures
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: explorer-screens
-          path: work/screens/*.png
+          path: work/screens/
           if-no-files-found: error
           retention-days: 7
+
+  published:
+    needs: explorer
+    if: github.repository == 'nazeeh111/RoundProof' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: published-explorer
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify the live Pages deployment
+        run: sh explorer/site-check.sh

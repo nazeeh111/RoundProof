@@ -36,6 +36,7 @@ async function test(browser,width,height) {
       return {vw:innerWidth,scroll:document.documentElement.scrollWidth, overflow, collisions,notice:!document.getElementById('notice').hidden, font:[...document.fonts].some(f=>f.family.replaceAll('"','')==='Public Sans'&&f.status==='loaded')};
     });
     await page.screenshot({path:resolve(out,name+'-'+width+'.png'),animations:'disabled'});
+    if(name==='inspector'&&width<1000)await page.screenshot({path:resolve(out,'full-'+width+'.png'),animations:'disabled',fullPage:true});
     assert.equal(report.scroll,report.vw,JSON.stringify(report));
     assert.equal(report.font,true,'Public Sans must load offline');
     assert.equal(report.notice,false,await text('notice'));
@@ -52,6 +53,7 @@ async function test(browser,width,height) {
     assert.match(await text('detail'),/one ULP/);
     await by('challenge').click();
     assert.equal(await text('kind'),'Simulation');
+    await shot('simulation');
     assert.equal(await text('return'),'0xb0000a9e');
     assert.equal(await text('verdict'),'Incorrect rounding');
     await page.reload();
@@ -107,6 +109,7 @@ async function test(browser,width,height) {
     await by('file').setInputFiles('proofs/expm1mx-fast.bin');
     assert.match(await text('match'),/Length mismatch/);
     await page.locator('footer [data-help]').click(); await by('guide').waitFor({state:'visible'});
+    await shot('guide');
     await page.keyboard.press('Escape');
     await nav('inspect');
     await page.goto(url+'#inspect?target=__proto__&style=x&x=ffffffff&r=-1');
@@ -120,7 +123,8 @@ async function test(browser,width,height) {
 }
 
 (async()=>{
-  const browser = await chromium.launch({channel:'chrome',headless:true});
+  const executable = process.env.RP_BROWSER;
+  const browser = await chromium.launch(executable ? {executablePath:executable,headless:true} : {channel:'chrome',headless:true});
   const failures=[];
   try{
     for(const [w,h] of [[1440,900],[768,1024],[390,844],[320,720]]){

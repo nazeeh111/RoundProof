@@ -41,6 +41,13 @@ to a new Git tree containing those exact source blobs, checks tree identity,
 and tests forward and reverse applicability. On Darwin arm64 it also
 checks live entries and links the in-tree benchmark. When oracle streams
 are available it runs that benchmark. See [the test log](results/patch-test.txt).
-The full upstream clone and its CI remain unverified. No issue, merge
-request or acceptance is claimed. To regenerate after editing, run
+
+A [separate check in the full mirror checkout](results/upstream-checkout.txt)
+applied the patch at the pinned commit, regenerated the kernels and proofs,
+and exercised both native and offline rejection tests on Apple Silicon.
+The in-tree benchmark agreed with the independent oracle streams on all
+eight generated kernels. A reverse dry run passed and the original 694
+tracked files had no changes. This test covers the opt-in subtree.
+We have no evidence of a run in upstream CI, a review or acceptance.
+To regenerate after editing, run
 `sh patch.sh --write`. It replaces the patch only after the tests pass.

@@ -63,8 +63,16 @@ npm install --prefix work/browser --ignore-scripts --no-audit --no-fund playwrig
 NODE_PATH="$PWD/work/browser/node_modules" node explorer/browser-test.cjs
 ```
 
+Set `RP_BROWSER` to an installed Chromium executable to override Chrome.
 The browser test blocks networking, checks interaction and exact downloads,
-and writes review images under `work/screens/`. The presentation follows a
+and writes review images under `work/screens/`. A manual run of Replay RP1
+can also include the gallery in a collapsed log group. Run
+`python3 explorer/report.py > work/screens/review.html` to collect
+local screenshots in one HTML file. After a push to the project main
+branch the CI runner compares the public Pages response with the checked
+HTML, preview and cover.
+
+The presentation follows a
 dark instrument display with an amber boundary marker. Monospace type
 keeps hexadecimal words aligned. The cover and share illustrations in
 [art.cjs](art.cjs) are generated from the same correction. The share PNG

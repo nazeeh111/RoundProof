@@ -20,3 +20,12 @@ Run `make native` on a matching Darwin arm64 host to compare actual entry
 bytes. Rebuild the independent enclosures with `make oracles`, then run
 `make bench`. Report timing variation and hardware alongside any performance
 claim. A faster implementation must pass the same numerical checks.
+
+## Changes to the explorer
+
+Edit the files in [explorer](explorer/), run `make explorer check-explorer`
+and include the generated `docs/` changes. Browser checks cover four screen
+sizes and write screenshots under `work/screens/`. Changes to a trace must
+also pass `node explorer/test.cjs --oracles` against fresh MPFR streams.
+The UI is a separate model. Keep single-input simulations distinct from
+the archived exhaustive evidence and leave the frozen RP1 inputs alone.
