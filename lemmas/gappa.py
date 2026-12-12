@@ -84,8 +84,16 @@ def prove():
     _, test = next(cases())
     bad = test.replace(BOUND, '[1,2]')
     need(test != bad)
+    # Check a second, wider interval with the same input mechanism first.
+    valid = test.replace(BOUND, '[-1,2]')
+    subprocess.run(['gappa','-Bcoq'], input=valid, text=True, stdout=subprocess.DEVNULL, check=True)
     result = subprocess.run(['gappa','-Bcoq'], input=bad, text=True, capture_output=True)
-    need(result.returncode > 0 and 'not satisfied' in result.stderr, 'invalid control unexpectedly passed or failed to parse')
+    print('Negative control exit', result.returncode, result.stderr.strip(), flush=True)
+    # Depending on interval simplification, Gappa can report either an
+    # unsatisfied property or an unsuccessful contradiction search.
+    refused = ('not satisfied', 'no contradiction', 'not proven', 'not verified')
+    need(result.returncode > 0 and any(s in result.stderr.lower() for s in refused)
+         and 'syntax error' not in result.stderr.lower(), 'expected a mathematical rejection')
     print('PASS refused false positive error interval [1,2]')
 
 
