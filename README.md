@@ -15,7 +15,7 @@ to see a one-ULP error. Then inspect the
 [measured performance](https://nazeeh111.github.io/RoundProof/#speed)
 or [matching entry bytes](https://nazeeh111.github.io/RoundProof/#proof).
 The [offline explorer](explorer/) models one input at a time.
-Run the checker below for an exhaustive result. The
+Run the checker below for an exhaustive result, or [reproduce the figure offline](#reproduce-the-opening-example-offline). The
 [release files](https://github.com/nazeeh111/RoundProof/releases)
 include a single-page offline copy, the paper and its source, the patch
 and SHA-256 checksums.
@@ -107,6 +107,46 @@ Return      0xb0000a9d
 Try `python3 example.py 387fffff --target expm1mx --mode off` for a
 split, short-path example. The printed decimal is illustrative.
 [Integer replay](replay.cpp) encloses the mathematical result for every input.
+
+### Reproduce the opening example offline
+
+Use `--style tight` for the design in the figure. The default stays
+`sampled`. The trial changes only the decision for the specified input.
+
+```sh
+make work/replay
+python3 example.py 380005a4 --style tight --try-radius 40
+python3 example.py 3827b675 --style tight --try-radius 259 --json
+```
+
+Both commands first require a matching RP1 record for the compiled entry.
+The original log guard has radius 260 in this design.
+
+| Input | Distance in bins | Trial radius | Recorded return | Trial return | Missed risk |
+| --- | ---: | ---: | --- | --- | --- |
+| `0x380005a4` | +41 | 40 | `0xb0000a9d` | `0xb0000a9e` | Yes |
+| `0x3827b675` | −260 | 259 | `0xb05bbd9d` | `0xb05bbd9d` | Yes |
+
+The first trial skips a correction and moves one binary32 step. The second
+gets the right bits for this input yet violates the [RP1 risk rule](FORMAT.md).
+That distinction matters when shrinking the guard. A radius of 41 catches
+the first input because the test is inclusive. Only the [grid argument](GRID.md)
+and exhaustive replay establish the minimum for this family.
+
+With `--json`, `rp1` binds the entry and certificate SHA-256 digests and
+verified input count. `recorded` describes that entry. The optional `trial`
+is **one modeled input**, always marked `certified: false`. Exit zero means
+the original record and explanation checked out. Inspect the trial’s
+`matches_reference` and `missed_risk` separately. A changed record or an
+out-of-range request returns a nonzero exit with no trace.
+
+The trace uses exact [rational arithmetic](https://docs.python.org/3/library/fractions.html)
+to round each fused or split stage to nearest with ties to even. It compares
+the midpoint distance to the *unrounded* enclosure error before presenting
+the error ceiling in binary64 ULPs. The [degree-eight bound](rational.py)
+also has to fit strictly between the adjacent binary32 midpoints, using
+each neighbor’s actual spacing. These calculations explain a replay of
+the verified bytes. No AArch64 entry is executed by the trace.
 
 ## Regenerate and measure
 

@@ -89,6 +89,11 @@ cross: work/replay
 	python3 cross.py
 
 # Distribution targets for the standalone repository.
+.PHONY: trace-check
+verify: trace-check
+trace-check: work/replay
+	python3 trace_test.py
+
 .PHONY: evidence paper patch-check
 evidence:
 	python3 evidence.py
