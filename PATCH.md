@@ -42,6 +42,12 @@ and tests forward and reverse applicability. On Darwin arm64 it also
 checks live entries and links the in-tree benchmark. When oracle streams
 are available it runs that benchmark. See [the test log](results/patch-test.txt).
 
+The patch includes the [original sampled demo](results/frozen/example.py)
+from the recorded checkout. The [expanded trace and radius trials](README.md#reproduce-the-opening-example-offline)
+belong to this standalone repository. Run `make trace-check` here to exercise
+both designs. Standalone `make verify` runs that test as well. The integration
+patch retains the original proof checks and its original `make demo` output.
+
 A [separate check in the full mirror checkout](results/upstream-checkout.txt)
 applied the patch at the pinned commit, regenerated the kernels and proofs,
 and exercised both native and offline rejection tests on Apple Silicon.

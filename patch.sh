@@ -23,7 +23,9 @@ git add src
 before=$(git write-tree)
 mkdir -p "$dest/results/frozen"
 cp "$base/integration.md" "$dest/README.md"
-for file in .gitignore FORMAT.md GRID.md LICENSE example.py build.py check.py livecheck.py generate.py negative.py session_test.py replay.cpp bench.c compare.cpp matrix.py llvm.py oracle.c oracle.sh tune.cpp optimize.py check_grid.py grid_test.py change.py mixed.py test-loaded.c lemmas.py rational.py cost.py cross.py; do
+# Keep the demo that accompanied the recorded full-checkout experiment.
+cp "$base/results/frozen/example.py" "$dest/example.py"
+for file in .gitignore FORMAT.md GRID.md LICENSE build.py check.py livecheck.py generate.py negative.py session_test.py replay.cpp bench.c compare.cpp matrix.py llvm.py oracle.c oracle.sh tune.cpp optimize.py check_grid.py grid_test.py change.py mixed.py test-loaded.c lemmas.py rational.py cost.py cross.py; do
     cp "$base/$file" "$dest/"
 done
 mkdir -p "$dest/proofs/tight" "$dest/fixtures" "$dest/lemmas"
