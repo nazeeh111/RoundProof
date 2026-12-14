@@ -8,6 +8,7 @@ verify: work/replay
 	 expm1mx proofs/expm1mx-off.bin proofs/expm1mx-off.json
 	python3 negative.py
 	python3 session_test.py
+	python3 trace_test.py
 	python3 check_grid.py
 	python3 grid_test.py
 
