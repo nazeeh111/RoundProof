@@ -22,6 +22,10 @@ preferred-citation:
       given-names: "Nazeeh"
       orcid: "https://orcid.org/0009-0002-8713-2577"
   doi: "10.5281/zenodo.25342926"
+  identifiers:
+    - type: doi
+      value: "10.6084/m9.figshare.35411080"
+      description: "Permanent Figshare preprint (CC BY 4.0, 2026-12-18)."
   year: 2026
   publisher:
     name: "Zenodo"
