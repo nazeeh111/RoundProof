@@ -7,6 +7,8 @@ verifies the result for every input in the stated range.
 
 [**Open the proof explorer**](https://nazeeh111.github.io/RoundProof/) · [Downloads](https://github.com/nazeeh111/RoundProof/releases) · [Paper](output/pdf/kernel-certificates.pdf) · [arXiv source](output/pdf/arxiv-source.tar.gz) · [Certificates](proofs/tight/) · [CORE-MATH patch](PATCH.md)
 
+Permanent preprint (CC BY 4.0, Dec 18, 2026): [10.6084/m9.figshare.35411080](https://doi.org/10.6084/m9.figshare.35411080).
+
 [![For log1pmx at 0x380005a4, the cubic is 41 bins past the midpoint. The guard catches it and corrects the output from 0xb0000a9e to 0xb0000a9d.](docs/cover.svg)](https://nazeeh111.github.io/RoundProof/#inspect?target=log1pmx&style=tight&mode=fast&x=0x380005a4)
 
 [Try skipping this fallback](https://nazeeh111.github.io/RoundProof/#inspect?target=log1pmx&style=tight&mode=fast&x=0x380005a4&r=40)
