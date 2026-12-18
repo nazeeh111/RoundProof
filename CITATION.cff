@@ -3,7 +3,9 @@ message: "Please cite the version of RoundProof you used and include the kernel 
 title: "RoundProof"
 type: software
 authors:
-  - name: "RoundProof contributors"
+  - family-names: "Abdul-Hadi"
+    given-names: "Nazeeh"
+    orcid: "https://orcid.org/0009-0002-8713-2577"
 repository-code: "https://github.com/nazeeh111/RoundProof"
 url: "https://nazeeh111.github.io/RoundProof/"
 license: MIT
@@ -12,3 +14,14 @@ keywords:
   - numerical verification
   - binary32
   - AArch64
+preferred-citation:
+  type: article
+  title: "Checking Correct Rounding in Compiled Binary32 Residual Kernels"
+  authors:
+    - family-names: "Abdul-Hadi"
+      given-names: "Nazeeh"
+      orcid: "https://orcid.org/0009-0002-8713-2577"
+  doi: "10.5281/zenodo.25342926"
+  year: 2026
+  publisher:
+    name: "Zenodo"
