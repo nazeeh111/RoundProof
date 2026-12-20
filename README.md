@@ -1,12 +1,32 @@
 # RoundProof
 
-**Correct rounding, checked against the compiled instructions.** RoundProof
-generates two small AArch64 kernels for binary32 residuals. Its standalone
-checker reads the entry bytes, reconstructs the arithmetic and guard, and
-verifies the result for every input in the stated range.
+[![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Live Interactive Proof Explorer](https://img.shields.io/badge/Live%20Interactive%20Proof%20Explorer-online-0b7285.svg)](https://nazeeh111.github.io/RoundProof/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25342925.svg)](https://doi.org/10.5281/zenodo.25342925)
 
-[**Open the proof explorer**](https://nazeeh111.github.io/RoundProof/) · [Downloads](https://github.com/nazeeh111/RoundProof/releases) · [Paper](output/pdf/kernel-certificates.pdf) · [arXiv source](output/pdf/arxiv-source.tar.gz) · [Certificates](proofs/tight/) · [CORE-MATH patch](PATCH.md)
+**0 / 8,388,608 wrong** after repair, on each compiled AArch64 binary32 residual kernel.
 
+RoundProof checks `log1pmx` (`log(1+x) - x`) and `expm1mx` (`exp(x) - 1 - x`)
+for every binary32 input with `2⁻¹⁵ ≤ x < 2⁻¹⁴`, nearest-even, FPCR zero.
+The standalone checker reads the compiled entry bytes, reconstructs the
+arithmetic and guard, and accepts a certificate only when every decoded
+return matches the unique binary32 rounding of the enclosed result.
+
+**[Open the Live Interactive Proof Explorer](https://nazeeh111.github.io/RoundProof/)**
+to inspect one correction, the 32 proof blocks, and the archived entry bytes.
+
+```sh
+git clone https://github.com/nazeeh111/RoundProof.git && cd RoundProof && make -B freeze verify
+```
+
+Needs Python 3.10+, Make, a SHA-256 capable `shasum`, and a Clang or GCC
+C++17 compiler with 128-bit integers. Offline replay needs no network and
+no numerical library.
+
+[Downloads](https://github.com/nazeeh111/RoundProof/releases) · [Paper](output/pdf/kernel-certificates.pdf) · [arXiv source](output/pdf/arxiv-source.tar.gz) · [Certificates](proofs/tight/) · [CORE-MATH patch](PATCH.md)
+
+Zenodo concept DOI: [10.5281/zenodo.25342925](https://doi.org/10.5281/zenodo.25342925).
+Version DOI: [10.5281/zenodo.25342926](https://doi.org/10.5281/zenodo.25342926).
 Permanent preprint (CC BY 4.0, Dec 18, 2026): [10.6084/m9.figshare.35411080](https://doi.org/10.6084/m9.figshare.35411080).
 
 [![For log1pmx at 0x380005a4, the cubic is 41 bins past the midpoint. The guard catches it and corrects the output from 0xb0000a9e to 0xb0000a9d.](docs/cover.svg)](https://nazeeh111.github.io/RoundProof/#inspect?target=log1pmx&style=tight&mode=fast&x=0x380005a4)
