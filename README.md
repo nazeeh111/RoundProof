@@ -170,6 +170,20 @@ also has to fit strictly between the adjacent binary32 midpoints, using
 each neighbor’s actual spacing. These calculations explain a replay of
 the verified bytes. No AArch64 entry is executed by the trace.
 
+## Compare with NumPy
+
+[`examples/numpy_residual_compare.py`](examples/numpy_residual_compare.py) checks the two tight fast records, then compares three NumPy evaluations of the same residuals with the certified returns: float32, float64 cast to float32, and a float64 Taylor series through x^12 cast to float32. The NumPy routes cover every binary32 input in the certified range. The certified comparison uses a fixed sample.
+
+From the repository root, after building the integer checker:
+
+```sh
+g++ -O3 -std=c++17 replay.cpp -o work/replay
+python3 -m pip install numpy
+python3 examples/numpy_residual_compare.py
+```
+
+The script models the recorded entry bytes. It does not execute them.
+
 ## Regenerate and measure
 
 Use Apple Silicon and the matching Xcode toolchain to regenerate the original builds.
