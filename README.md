@@ -23,6 +23,8 @@ Needs Python 3.10+, Make, a SHA-256 capable `shasum`, and a Clang or GCC
 C++17 compiler with 128-bit integers. Offline replay needs no network and
 no numerical library.
 
+Built by [Nazeeh Abdul-Hadi](https://nazeeh111.github.io/).
+
 [Downloads](https://github.com/nazeeh111/RoundProof/releases) · [Paper](output/pdf/kernel-certificates.pdf) · [arXiv source](output/pdf/arxiv-source.tar.gz) · [Certificates](proofs/tight/) · [CORE-MATH patch](PATCH.md)
 
 Zenodo concept DOI: [10.5281/zenodo.25342925](https://doi.org/10.5281/zenodo.25342925).
